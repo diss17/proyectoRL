@@ -75,7 +75,11 @@ def build_phases(cfg: dict[str, Any]) -> list[Phase]:
             f"supera train.total_frames ({total})"
         )
 
-    sequence = build_sequence(order=cur.get("order"), sequence=cur.get("sequence"))
+    sequence = build_sequence(
+        order=cur.get("order"),
+        sequence=cur.get("sequence"),
+        arena_ladder=cur.get("arena_ladder"),
+    )
     scheduler = build_scheduler(cur, sequence)
 
     phases = [

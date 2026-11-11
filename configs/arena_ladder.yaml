@@ -1,0 +1,39 @@
+# EXPERIMENTO DE VALIDACIÓN (tercer avance): DDQN solo en el bloque de la arena,
+# con la escalera arena_hp1 -> arena_hp3 -> arena (corrección A).
+# No forma parte del experimento principal (control vs forward vs reverse).
+#
+# Pregunta: con la escalera, ¿DDQN aprende a ganarle a Whispy? En arena_only
+# (sin escalera) nunca ganó: 0 de 235 episodios.
+#
+# Igual que el bloque de la arena del experimento principal (mismo umbral, mismo
+# filtro de epsilon, mismo muestreo mixto y misma base.yaml, que ya tiene
+# epsilon_decay_frames = 150k), salvo:
+#   - presupuesto 500k: mínimo teórico para recorrer las 3 etapas ~460k
+#     (142k hasta eps <= 0.10 + 2 x 120k tras cada reinicio + ventanas de 50 ep.);
+#   - min_buffer_to_learn 5000 y max_steps 1500 (como arena_only);
+#   - evaluación greedy en la arena completa (jefe a 6), 10 ep. cada 50k.
+defaults: base.yaml
+
+env:
+  max_steps_per_episode: 1500
+
+agent:
+  min_buffer_to_learn: 5000
+
+curriculum:
+  enabled: true
+  sequence: ["arena_hp1", "arena_hp3", "arena"]
+  arena_ladder: []              # la escalera va explícita en `sequence`
+  frames: 500000
+  consolidation_frames: 0
+  threshold: 0.85
+  replay_prob: 0.20
+
+train:
+  total_frames: 500000
+  eval_every_frames: 50000
+  eval_episodes: 10
+  final_eval_episodes: 30
+  checkpoint_every_frames: 100000
+  eval_stage: "arena"
+  run_name: "arena_ladder"

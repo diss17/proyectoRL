@@ -32,6 +32,11 @@ env:
   # Falla rápido si las metas no son verificables con la RAM configurada.
   strict_goal_check: true
 
+  # El timeout es terminal y vale lo mismo que morir (reward.timeout). En
+  # arena_ladder (sin esto) el agente aprendió a esconderse: 0 por timeout era
+  # mejor que intentar ganar y arriesgar -5. Idéntico en los tres grupos.
+  timeout_terminal: true
+
   # Direcciones de RAM confirmadas sobre la ROM USA/Europe (MD5 a66e4918...).
   # Fuente: desensamblado huderlem/kirbydreamland + Data Crystal.
   # `null` = no definida; el entorno falla rápido si una meta depende de ella.
@@ -60,7 +65,12 @@ env:
     death: -5.0
     damage: -0.5
     progress: 0.0               # 0 = sin shaping; no modificar entre grupos
-    timeout: 0.0
+    timeout: -5.0               # = death; solo con timeout_terminal tiene sentido
+    # Costo por paso (todas las etapas, los tres grupos). Con gamma 0.997, el -5
+    # del timeout se diluye (~-0.06 desde el inicio de un episodio de 1500 pasos);
+    # este costo no: esconderse 1500 pasos ~ -3.4, morir a los ~300 ~ -4.0, ganar
+    # a los ~120 ~ +6.1. Es shaping leve, independiente del estado: declararlo.
+    step: -0.01
 
 agent:
   gamma: 0.997                  # horizonte ~330 pasos; clave con recompensa terminal
@@ -77,7 +87,10 @@ agent:
   # a `epsilon_stage_start` para no llegar sin exploración a una etapa nueva.
   epsilon_start: 1.0
   epsilon_end: 0.05
-  epsilon_decay_frames: 500000
+  # 150k (antes 500k): con el filtro epsilon_gate = 0.10 y 6 etapas (escalera de
+  # la arena), 500k dejaba un mínimo de ~1.37M de los 1.5M del currículo solo en
+  # esperar a que bajara epsilon. 150k ya se validó en arena_only.
+  epsilon_decay_frames: 150000
   epsilon_stage_start: 0.3
   epsilon_stage_decay_frames: 150000
 
@@ -85,6 +98,12 @@ curriculum:
   enabled: false
   order: "reverse"              # forward | reverse (o `sequence` explícita)
   sequence: null                # p. ej. ["arena", "door", "mid", "spawn"]
+  # Escalera dentro de la arena (corrección A): `arena` se reemplaza por
+  # arena_hp1 -> arena_hp3 -> arena (jefe a 1, 3 y 6 de vida) en forward Y en
+  # reverse, con el mismo orden interno. Así ambos currículos comparten la
+  # descomposición. Random gana 22 % desde hp1 y 2 % desde hp3 (saves/README.md).
+  # [] desactiva la escalera.
+  arena_ladder: [1, 3]
   frames: 1500000               # presupuesto del currículo
   consolidation_frames: 500000  # fase final común: spawn -> jefe
   window: 50                    # ventana deslizante de episodios

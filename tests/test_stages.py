@@ -71,3 +71,37 @@ def test_describe_sequence_mentions_goals() -> None:
     text = describe_sequence(build_sequence("reverse"))
     assert "Arena de Whispy" in text
     assert "derrotar al jefe" in text
+
+
+def test_boss_ladder_stages_are_arena_fights_outside_level_order() -> None:
+    from src.curriculum.stages import BOSS_LADDER
+
+    for k in BOSS_LADDER:
+        stage = get_stage(f"arena_hp{k}")
+        assert stage.goal == BOSS_GOAL
+        assert stage.room_id == get_stage("arena").room_id
+        assert stage.save_file == f"phase0_whispy_hp{k}.state"
+        assert stage.id not in LEVEL_ORDER
+    # Una secuencia explícita puede usarlos (p. ej. experimento arena_only).
+    assert build_sequence(sequence=["arena_hp1", "arena_hp2", "arena"])[0] == "arena_hp1"
+
+
+def test_arena_ladder_is_the_same_block_in_both_orders() -> None:
+    forward = build_sequence("forward", arena_ladder=[3, 1])
+    reverse = build_sequence("reverse", arena_ladder=[1, 3])
+    block = ["arena_hp1", "arena_hp3", "arena"]
+
+    assert forward == ["spawn", "mid", "door", *block]
+    assert reverse == [*block, "door", "mid", "spawn"]
+    # Misma descomposición: solo cambia el orden de los bloques.
+    assert sorted(forward) == sorted(reverse)
+
+
+def test_arena_ladder_validation() -> None:
+    with pytest.raises(ValueError):
+        build_sequence("reverse", arena_ladder=[6])
+    with pytest.raises(ValueError):
+        build_sequence("reverse", arena_ladder=[1, 1])
+    with pytest.raises(ValueError):
+        build_sequence(sequence=["arena"], arena_ladder=[1])
+    assert build_sequence("reverse", arena_ladder=[]) == build_sequence("reverse")

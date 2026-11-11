@@ -18,6 +18,7 @@ from src.metrics import (
     retention_score,
     success_rate,
 )
+from src.curriculum.stages import build_sequence
 from src.utils import EpsilonSchedule, load_config
 
 CONFIG_DIR = Path(__file__).resolve().parents[1] / "configs"
@@ -90,9 +91,13 @@ def test_curriculum_budget_matches_total_frames() -> None:
 
 def test_ablations_load_through_parent_default() -> None:
     cfg = load_config(CONFIG_DIR / "ablations" / "fixed_steps.yaml")
-    assert cfg["curriculum"]["fixed_frames_per_stage"] == 375_000
-    # 4 etapas x presupuesto fijo debe caber en el currículo (en frames).
-    assert 4 * cfg["curriculum"]["fixed_frames_per_stage"] <= cfg["curriculum"]["frames"]
+    cur = cfg["curriculum"]
+    n_stages = len(
+        build_sequence(cur["order"], cur.get("sequence"), cur.get("arena_ladder"))
+    )
+    # Todas las etapas (incluida la escalera de la arena) deben alcanzarse
+    # dentro del presupuesto del currículo.
+    assert n_stages * cur["fixed_frames_per_stage"] <= cur["frames"]
     assert cfg["agent"]["gamma"] == pytest.approx(0.997)
 
 

@@ -36,6 +36,10 @@ class KirbyEnv(gym.Env):
         self.max_steps = int(cfg.get("max_steps_per_episode", 4000))
         self.max_frames = int(cfg.get("max_frames_per_episode", 20000))
         self.strict_goal_check = bool(cfg.get("strict_goal_check", True))
+        # Timeout como estado terminal (con `reward.timeout`): el límite de tiempo
+        # pasa a ser parte de la tarea. Sin esto, esconderse hasta el timeout vale
+        # 0 y es mejor que intentar ganar y morir (ver docs/experimento_arena_ladder.md).
+        self.timeout_terminal = bool(cfg.get("timeout_terminal", False))
         # PyBoy es determinista: sin no-ops aleatorios al reset, todos los
         # episodios greedy desde un mismo save state serían idénticos.
         self.reset_noop_max = int(cfg.get("reset_noop_max", 30))
@@ -220,7 +224,7 @@ class KirbyEnv(gym.Env):
         damaged = hp_prev is not None and hp_now is not None and hp_now < hp_prev
 
         self.episode_steps += 1
-        truncated = (
+        timed_out = (
             self.episode_steps >= self.max_steps
             or self.episode_frames >= self.max_frames
         ) and not (won or died)
@@ -235,14 +239,18 @@ class KirbyEnv(gym.Env):
             died=died,
             damaged=damaged and not died,
             x_progress=x_progress,
-            truncated=truncated,
+            truncated=timed_out,
         )
 
         info["damaged"] = damaged
+        info["timeout"] = timed_out
         self.last_info = info
 
         obs = self._stack.push(self._frame())
-        terminated = bool(won or died)
+        if self.timeout_terminal:
+            terminated, truncated = bool(won or died or timed_out), False
+        else:
+            terminated, truncated = bool(won or died), timed_out
         return obs, reward, terminated, truncated, dict(info)
 
     # ------------------------------------------------------------------ #

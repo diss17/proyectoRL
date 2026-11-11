@@ -4,7 +4,7 @@ Sirve para saber si existe señal de progreso contra el jefe que el agente podr�
 aprovechar. Whispy empieza con boss_hp = 6; se gana al llegar a 0.
 
 Uso:
-    python tools/probe_boss_damage.py [--episodes 60] [--config configs/arena_only.yaml]
+    python tools/probe_boss_damage.py [--episodes 60] [--config configs/arena_only.yaml] [--stage arena_hp2]
 
 Resultado de referencia (2026-11-08, arena_only.yaml, 60 episodios, semilla 0):
     0 golpes: 44 · 1 golpe: 11 · 2 golpes: 5 → 16/60 episodios dañan al jefe,
@@ -30,14 +30,17 @@ def main() -> None:
     parser.add_argument("--config", type=Path, default=Path("configs/arena_only.yaml"))
     parser.add_argument("--episodes", type=int, default=60)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--stage", default="arena",
+                        help="etapa de inicio (p. ej. arena_hp2, ver tools/capture_boss_ladder.py)")
     args = parser.parse_args()
 
     cfg = load_config(args.config)
     env = KirbyEnv(cfg["env"])
     rng = random.Random(args.seed)
     hits: list[int] = []
+    wins = 0
     for ep in range(args.episodes):
-        _, info = env.reset(seed=args.seed * 1000 + ep, options={"stage": "arena", "goal": None})
+        _, info = env.reset(seed=args.seed * 1000 + ep, options={"stage": args.stage, "goal": None})
         start = lowest = info.get("boss_hp")
         done = False
         while not done:
@@ -46,11 +49,14 @@ def main() -> None:
             if info.get("boss_hp") is not None:
                 lowest = min(lowest, info["boss_hp"])
         hits.append(start - lowest)
+        wins += int(bool(info.get("won")))
     env.close()
 
     counts = dict(sorted(collections.Counter(hits).items()))
     damaged = sum(1 for h in hits if h > 0)
-    print(f"Golpes a Whispy por episodio ({args.episodes} ep., política aleatoria): {counts}")
+    print(f"[{args.stage}] jefe inicial {start} · golpes por episodio "
+          f"({args.episodes} ep., política aleatoria): {counts}")
+    print(f"Victorias: {wins}/{args.episodes} ({wins / args.episodes:.0%})")
     print(f"Episodios con >= 1 golpe: {damaged}/{args.episodes} · media {sum(hits) / len(hits):.2f}")
 
 

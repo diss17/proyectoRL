@@ -84,6 +84,18 @@ forward  = [spawn, mid, door, arena]     # del inicio hacia la meta
 reverse  = [arena, door, mid, spawn]     # de la meta hacia el inicio
 ```
 
+**Escalera de la arena (`curriculum.arena_ladder: [1, 3]`).** Con recompensa
+esparsa, la arena completa no es resoluble al azar (0 % de victorias; ver
+`docs/experimento_arena_only.md`). En **ambos** currículos, `arena` se reemplaza
+por el bloque `arena_hp1 → arena_hp3 → arena` (Whispy a 1, 3 y 6 de vida; save
+states en `saves/README.md`). El orden interno del bloque es el mismo en los dos:
+solo cambia el orden entre bloques, así que la descomposición es idéntica.
+
+```
+forward  = [spawn, mid, door, arena_hp1, arena_hp3, arena]
+reverse  = [arena_hp1, arena_hp3, arena, door, mid, spawn]
+```
+
 ### Fundamento
 
 - **Reverse** (Florensa et al., 2017): construir el currículo desde el estado
@@ -119,7 +131,8 @@ comparación final mediría la última etapa de cada currículo y no la tarea ob
 
 ### 5.2 Exploración por etapa
 
-- Primera etapa: `ε` de 1.0 a 0.05 en 500k frames.
+- Primera etapa: `ε` de 1.0 a 0.05 en 150k frames (antes 500k: con 6 etapas y el
+  filtro `ε ≤ 0.10`, el mínimo teórico del currículo llegaba a ~1.37M de 1.5M).
 - Cada transición reinicia `ε` a **0.3** y decae a 0.05 en 150k frames.
 - Motivo: llegar a una sección nueva con `ε ≈ 0.05` impide descubrirla.
 
@@ -133,8 +146,17 @@ comparación final mediría la última etapa de cada currículo y no la tarea ob
 
 ### 5.4 Recompensa
 
-Esparsa y sin shaping: `+10` por cumplir la meta, `-5` por muerte, `-0.5` por
-daño. Idéntica en los tres grupos (hay un test que lo verifica).
+Esparsa: `+10` por cumplir la meta, `-5` por muerte, `-0.5` por daño, `-5` por
+timeout (terminal) y un **costo de `-0.01` por paso**. Idéntica en los tres grupos
+(hay un test que lo verifica).
+
+El timeout terminal y el costo por paso se agregaron en el tercer avance: sin
+ellos, el agente aprendía a esconderse hasta el timeout en la arena (0 era mejor
+que arriesgar −5), incluso cuando ganar era alcanzable. Con γ = 0.997 el −5 del
+timeout por sí solo se diluye (≈ −0.06 desde el inicio de un episodio de 1500
+pasos), por eso hace falta el costo por paso. **Es shaping leve**: no depende del
+estado ni orienta hacia ninguna parte del nivel, pero debe declararse en el
+informe. Detalle en `docs/experimento_arena_ladder.md`.
 
 ---
 
@@ -143,8 +165,8 @@ daño. Idéntica en los tres grupos (hay un test que lo verifica).
 | Grupo | Secuencia | Presupuesto | Consolidación |
 |---|---|---|---|
 | **Control** | — (nivel completo desde `spawn`) | 2M frames | — |
-| **Forward** | spawn → mid → door → arena | 1.5M frames | 500k frames (`spawn → jefe`) |
-| **Reverse** | arena → door → mid → spawn | 1.5M frames | 500k frames (`spawn → jefe`) |
+| **Forward** | spawn → mid → door → arena_hp1 → arena_hp3 → arena | 1.5M frames | 500k frames (`spawn → jefe`) |
+| **Reverse** | arena_hp1 → arena_hp3 → arena → door → mid → spawn | 1.5M frames | 500k frames (`spawn → jefe`) |
 
 - **3 semillas** (0, 1, 2), las mismas en los tres grupos → comparación pareada.
 - Misma arquitectura, hiperparámetros y recompensa (verificado por test).

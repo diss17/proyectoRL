@@ -338,3 +338,40 @@ def test_spawn_goal_requires_defeating_the_mini_boss(tmp_path) -> None:
     assert terminated and info["won"] is True
     assert reward == pytest.approx(10.0)
     env.close()
+
+
+def test_timeout_terminal_ends_episode_with_penalty(tmp_path) -> None:
+    env = make_env(
+        tmp_path,
+        max_steps_per_episode=2,
+        timeout_terminal=True,
+        reward={"win": 10.0, "death": -5.0, "damage": -0.5, "timeout": -5.0},
+    )
+    env.pyboy.memory[HP] = 6
+    env.pyboy.memory[ROOM] = 0
+    env.reset(options={"stage": "spawn"})
+
+    _, reward, terminated, truncated, info = env.step(0)
+    assert not terminated and not truncated and reward == 0.0
+    assert not info["timeout"]
+
+    _, reward, terminated, truncated, info = env.step(0)
+    # Terminal (sin bootstrap en DDQN) y con la misma penalización que morir.
+    assert terminated and not truncated
+    assert reward == -5.0
+    assert info["timeout"]
+    env.close()
+
+
+def test_step_cost_applies_every_step(tmp_path) -> None:
+    env = make_env(
+        tmp_path,
+        reward={"win": 10.0, "death": -5.0, "damage": -0.5, "step": -0.01},
+    )
+    env.pyboy.memory[HP] = 6
+    env.pyboy.memory[ROOM] = 0
+    env.reset(options={"stage": "spawn"})
+
+    _, reward, *_ = env.step(0)
+    assert reward == pytest.approx(-0.01)
+    env.close()

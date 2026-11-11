@@ -25,6 +25,7 @@ agent:
 curriculum:
   enabled: true
   sequence: ["arena"]           # una sola etapa: nunca avanza
+  arena_ladder: []              # experimento previo a la escalera: se conserva tal cual
   frames: 250000
   consolidation_frames: 0
   threshold: null

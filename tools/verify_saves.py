@@ -1,10 +1,11 @@
-"""Verifica los save states de las cuatro etapas.
+"""Verifica los save states de las cuatro etapas y de la escalera de la arena.
 
 Para cada archivo:
   - lo carga dos veces en sesiones distintas y compara el hash de la pantalla,
   - lee las variables de RAM confirmadas (HP, vidas, sala, jefe, scroll),
   - comprueba que la sala (`wCurStageScreen`, 0xD03E) es la esperada,
-  - comprueba que en la arena `boss_hp` (0xD093) es distinto de 0,
+  - comprueba que en la arena `boss_hp` (0xD093) es distinto de 0, y que en la
+    escalera `arena_hp{k}` vale exactamente k,
   - corre 120 frames sin input para comprobar que el punto es estable
     (Kirby no muere; perder algo de hp en la arena es normal),
   - guarda una captura en `saves/previews/`.
@@ -27,6 +28,11 @@ STAGES: list[tuple[str, str, int]] = [
     ("mid", "phase2_mid.state", 2),
     ("door", "phase1_door.state", 3),
     ("arena", "phase0_whispy.state", 4),
+]
+# Escalera de la arena (tools/capture_boss_ladder.py): misma sala, jefe a k.
+# No entra en la comprobación de salas únicas.
+LADDER: list[tuple[str, str, int]] = [
+    (f"arena_hp{k}", f"phase0_whispy_hp{k}.state", 4) for k in (5, 4, 3, 2, 1)
 ]
 
 HP = 0xD086
@@ -91,16 +97,17 @@ def main() -> int:
     seen_rooms: dict[int, str] = {}
 
     print(
-        f"{'etapa':<7} {'archivo':<22} {'hp':>3} {'vid':>4} {'sala':>5} "
+        f"{'etapa':<9} {'archivo':<26} {'hp':>3} {'vid':>4} {'sala':>5} "
         f"{'jefe':>5} {'scroll':>7} {'sprX':>5} {'sprY':>5} "
         f"{'determ.':>8} {'estable':>8} {'sala OK':>8}"
     )
-    print("-" * 112)
+    print("-" * 118)
 
-    for stage, filename, expected_room in STAGES:
+    for stage, filename, expected_room in STAGES + LADDER:
+        is_ladder = stage.startswith("arena_hp")
         path = args.saves / filename
         if not path.is_file():
-            print(f"{stage:<7} {filename:<22} FALTA")
+            print(f"{stage:<9} {filename:<26} FALTA")
             ok = False
             continue
 
@@ -130,18 +137,23 @@ def main() -> int:
 
         # 4) la sala leída debe ser la esperada y no repetirse entre etapas
         room_ok = data["sala"] == expected_room
-        if data["sala"] in seen_rooms:
+        if is_ladder:
+            pass
+        elif data["sala"] in seen_rooms:
             room_ok = False
             seen_rooms[data["sala"]] += f"={stage}"
         else:
             seen_rooms[data["sala"]] = stage
 
         # 5) la arena debe tener al jefe con vida
-        boss_ok = data["jefe"] != 0 if stage == "arena" else data["jefe"] == 0
+        if is_ladder:
+            boss_ok = data["jefe"] == int(stage.removeprefix("arena_hp"))
+        else:
+            boss_ok = data["jefe"] != 0 if stage == "arena" else data["jefe"] == 0
         ok = ok and deterministic and stable and room_ok and boss_ok
 
         print(
-            f"{stage:<7} {filename:<22} {data['hp']:>3} {data['vidas']:>4} "
+            f"{stage:<9} {filename:<26} {data['hp']:>3} {data['vidas']:>4} "
             f"{data['sala']:>5} {data['jefe']:>5} {data['scroll_x']:>7} "
             f"{data['sprite_x']:>5} {data['sprite_y']:>5} "
             f"{'OK' if deterministic else 'FALLA':>8} "

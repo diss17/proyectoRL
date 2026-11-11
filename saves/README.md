@@ -37,18 +37,50 @@ con interfaz de archivo**, no una ruta. El wrapper ya lo hace así.
 
 | Variable | Dirección | spawn | mid | door | arena |
 |---|---|---|---|---|---|
-| HP de Kirby | `0xD086` | 6 | 2 | 5 | 5 |
-| Vidas | `0xD089` | 5 | 4 | 2 | 2 |
+| HP de Kirby | `0xD086` | 6 | 6 | 6 | 6 |
+| Vidas | `0xD089` | 5 | 5 | 5 | 5 |
 | Sala | `0xD03E` | 0 | 2 | 3 | 4 |
 | Salud del jefe | `0xD093` | 0 | 0 | 0 | 6 |
-| Scroll real X | `0xD051` | 1 | 10 | 5 | 1 |
-| Scroll real Y | `0xD052` | 1 | 1 | 1 | 17 |
+| Scroll real X | `0xD051` | 1 | 2 | 3 | 1 |
+
+Valores leídos con `python tools/verify_saves.py` (2026-11-11) sobre los states
+actuales, capturados en una sola partida con vida llena.
 
 Green Greens usa las salas `0` (tramo 1), `2` (tramo 2, que empieza con
 Poppy Bros. Sr.), `3` (interior del árbol) y `4` (arena). La sala `1` no se
 visita en el camino principal (verificado con la ROM). Poppy Bros. Sr. usa la
 misma dirección de vida del jefe (`0xD093` = 3 al aparecer). Las direcciones provienen del
 desensamblado [huderlem/kirbydreamland](https://github.com/huderlem/kirbydreamland).
+
+## Escalera de la arena (corrección A)
+
+Para que el combate contra Whispy sea resoluble al empezar a entrenar, hay
+cinco states adicionales de la **misma arena** con el jefe a menos vida
+(idea de Florensa et al., 2017: empezar cerca de la meta):
+
+| Archivo | ID de etapa | Jefe | Kirby hp | Victorias de una política aleatoria (60 ep.) |
+|---|---|---|---|---|
+| `phase0_whispy_hp1.state` | `arena_hp1` | 1 | 6 | 13/60 (22 %) |
+| `phase0_whispy_hp2.state` | `arena_hp2` | 2 | 6 | 3/60 (5 %) |
+| `phase0_whispy_hp3.state` | `arena_hp3` | 3 | 6 | 1/60 (2 %) |
+| `phase0_whispy_hp4.state` | `arena_hp4` | 4 | 6 | 0/60 |
+| `phase0_whispy_hp5.state` | `arena_hp5` | 5 | 6 | 0/60 |
+| `phase0_whispy.state` | `arena` | 6 | 6 | 0/60 |
+
+Se generan **jugando de verdad**, no escribiendo la RAM (el HUD quedaría
+incoherente): `tools/capture_boss_ladder.py` lanza rollouts aleatorios desde la
+arena hasta que Whispy pierde un punto con Kirby vivo, elige el candidato con
+más vida que además sobrevive 120 frames sin input, y repite desde ahí
+(6 → 5 → … → 1). Es determinista dada la semilla.
+
+```powershell
+python tools/capture_boss_ladder.py          # regenera los cinco
+python tools/probe_boss_damage.py --stage arena_hp2   # victorias al azar
+```
+
+Están registrados como etapas en `src/curriculum/stages.py` (`BOSS_LADDER`),
+pero **no** forman parte de `forward`/`reverse`: se usan con una
+`curriculum.sequence` explícita.
 
 ## Cómo generarlos
 

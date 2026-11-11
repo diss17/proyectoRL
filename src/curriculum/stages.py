@@ -106,6 +106,23 @@ STAGES: dict[str, Stage] = {
     ),
 }
 
+# Escalera dentro de la arena (corrección A, Florensa et al. 2017): mismo combate
+# contra Whispy, pero empezando con el jefe a `k` de vida. Generados con
+# `tools/capture_boss_ladder.py` jugando de verdad (HUD coherente), con Kirby a
+# vida llena. No forman parte de LEVEL_ORDER: se usan con `curriculum.sequence`.
+BOSS_LADDER: tuple[int, ...] = (5, 4, 3, 2, 1)
+
+for _k in BOSS_LADDER:
+    STAGES[f"arena_hp{_k}"] = Stage(
+        id=f"arena_hp{_k}",
+        name=f"Arena (jefe a {_k})",
+        save_file=f"phase0_whispy_hp{_k}.state",
+        description=f"Combate contra Whispy Woods con el jefe a {_k} de 6 de vida.",
+        room_id=4,
+        goal=BOSS_GOAL,
+    )
+del _k
+
 # Orden natural del nivel, de inicio a meta.
 LEVEL_ORDER: tuple[str, ...] = ("spawn", "mid", "door", "arena")
 
@@ -124,12 +141,41 @@ def get_stage(stage_id: str) -> Stage:
         ) from exc
 
 
+def arena_block(arena_ladder: list[int] | tuple[int, ...] | None) -> list[str]:
+    """Bloque de la arena: escalera de menor a mayor vida del jefe, y la arena.
+
+    El orden interno es siempre de lo fácil a lo difícil (jefe a 1 -> ... -> 6),
+    en forward y en reverse: superar la arena completa ya implica los escalones.
+    """
+    levels = [int(k) for k in (arena_ladder or [])]
+    unknown = [k for k in levels if k not in BOSS_LADDER]
+    if unknown:
+        raise ValueError(
+            f"Escalones de arena desconocidos: {unknown}. Válidos: {list(BOSS_LADDER)}"
+        )
+    if len(set(levels)) != len(levels):
+        raise ValueError("La escalera de la arena no puede repetir escalones")
+    return [f"arena_hp{k}" for k in sorted(levels)] + ["arena"]
+
+
 def build_sequence(
     order: str | None = None,
     sequence: list[str] | tuple[str, ...] | None = None,
+    arena_ladder: list[int] | tuple[int, ...] | None = None,
 ) -> list[str]:
-    """Devuelve la lista de IDs en orden de entrenamiento."""
+    """Devuelve la lista de IDs en orden de entrenamiento.
+
+    Con `arena_ladder` (p. ej. [1, 3]), la etapa `arena` de `forward`/`reverse`
+    se reemplaza por el bloque `arena_hp1, arena_hp3, arena`. El bloque es
+    idéntico en ambos órdenes: lo único que cambia entre currículos es el orden
+    de los bloques (misma descomposición en los dos grupos).
+    """
     if sequence is not None:
+        if arena_ladder:
+            raise ValueError(
+                "`arena_ladder` no se combina con una `sequence` explícita: "
+                "escribe los escalones directamente en la secuencia"
+            )
         seq = list(sequence)
         unknown = [s for s in seq if s not in STAGES]
         if unknown:
@@ -143,7 +189,11 @@ def build_sequence(
         raise ValueError(
             f"Orden desconocido: {order!r}. Válidos: {sorted(SEQUENCES)}"
         )
-    return list(SEQUENCES[key])
+    seq = list(SEQUENCES[key])
+    if arena_ladder:
+        i = seq.index("arena")
+        seq[i : i + 1] = arena_block(arena_ladder)
+    return seq
 
 
 def validate_saves(sequence: list[str], saves_dir: str | Path) -> list[str]:
