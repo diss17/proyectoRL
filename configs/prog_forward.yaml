@@ -1,0 +1,35 @@
+# VERSIÓN MEJORADA (2026-12-13, noche): grupo forward.
+# Cambios respecto de fine_forward.yaml (ver docs/registro_preparacion.md §12):
+#   1. Recompensa de progreso basada en potencial: +0.1 por tile de avance en el
+#      nivel y -0.1 por tile de retroceso (src/env/rewards.py, level_potential).
+#      Idéntica en los tres grupos.
+#   2. Tope de 300k frames por etapa (antes 100k) y 6M frames en total (antes 2M).
+# Todo lo demás es igual a fine_*: red, hiperparámetros, etapas y evaluación.
+defaults: base.yaml
+
+env:
+  stage_max_steps: 500
+  reward:
+    new_cell: 0.1
+    level_progress: 0.1
+
+agent:
+  epsilon_decay_frames: 250000
+  epsilon_stage_decay_frames: 60000
+
+curriculum:
+  enabled: true
+  order: "forward_fine"
+  frames: 4800000               # 16 etapas x 300k como máximo
+  consolidation_frames: 1200000
+  window: 50
+  threshold: 0.5
+  epsilon_gate: 0.10
+  max_frames_per_stage: 300000  # 100k -> 300k (trabajo futuro: más frames por etapa)
+  replay_prob: 0.20
+
+train:
+  total_frames: 6000000
+  eval_every_frames: 500000
+  final_eval_episodes: 50
+  run_name: "prog_forward"

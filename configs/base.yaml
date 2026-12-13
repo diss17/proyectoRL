@@ -73,6 +73,7 @@ env:
     boss_hit: 1.0
     new_cell: 0.0               # +x por posición de scroll nueva (solo en pruebas)
     step: 0.0                   # costo por paso (idea avance-3; solo en pruebas)
+    level_progress: 0.0         # recompensa de progreso por potencial (prog_*)
 
 agent:
   gamma: 0.997                  # horizonte ~330 pasos; clave con recompensa terminal

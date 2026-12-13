@@ -17,7 +17,7 @@ from gymnasium import spaces
 from ..curriculum.stages import BOSS_GOAL, Goal, get_stage, stage_names
 from .preprocessing import FrameStack, preprocess_frame
 from .ram import RamAddresses, read_ram
-from .rewards import RewardConfig, compute_reward
+from .rewards import POTENTIAL_JUMP, level_potential, RewardConfig, compute_reward
 
 
 class KirbyEnv(gym.Env):
@@ -69,6 +69,7 @@ class KirbyEnv(gym.Env):
         self._boss_engaged = False
         self._lives_at_reset: int | None = None
         self._visited: set[tuple[Any, Any, Any]] = set()
+        self._potential: float | None = None
         self.episode_steps = 0
         self.episode_frames = 0
         self.total_frames = 0
@@ -158,6 +159,7 @@ class KirbyEnv(gym.Env):
         info = self._read_info()
         self._lives_at_reset = info.get("lives")
         self._visited = {(info.get("room"), info.get("pos_x"), info.get("pos_y"))}
+        self._potential = level_potential(info.get("room"), info.get("pos_x"), info.get("pos_y"))
 
         if self.strict_goal_check:
             self._validate_start(info)
@@ -263,6 +265,18 @@ class KirbyEnv(gym.Env):
             self._visited.add(cell)
             new_cells = 1
 
+        # Recompensa de progreso basada en potencial. Sin potencial en la sala
+        # actual se conserva el último valor; un salto grande (lectura de
+        # transición de sala) o una muerte no cuentan como avance.
+        potential_delta = 0.0
+        phi = level_potential(info.get("room"), info.get("pos_x"), info.get("pos_y"))
+        if phi is not None:
+            if self._potential is not None and not died:
+                delta = phi - self._potential
+                if abs(delta) <= POTENTIAL_JUMP:
+                    potential_delta = delta
+            self._potential = phi
+
         reward = compute_reward(
             self.reward_cfg,
             won=won,
@@ -272,10 +286,12 @@ class KirbyEnv(gym.Env):
             truncated=truncated,
             boss_hits=boss_hits,
             new_cells=new_cells,
+            potential_delta=potential_delta,
         )
 
         info["damaged"] = damaged
         info["boss_hits"] = boss_hits
+        info["potential_delta"] = potential_delta
         self.last_info = info
 
         obs = self._stack.push(self._frame())

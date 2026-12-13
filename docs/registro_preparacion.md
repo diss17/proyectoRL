@@ -519,3 +519,37 @@ semillas; "–" = la etapa no recibió episodios con ε ≤ 0,1):
   Poppy y en `mid_c`; reverse supera a forward en `mid_s` y `door_s`. Con 3
   semillas y 100k frames por etapa estas diferencias son indicativas, no
   concluyentes.
+
+## 12. Versión mejorada: recompensa de progreso y 300k frames por etapa (decidido por Tomás, 2026-12-13, 20:07 hora de Chile)
+
+**Contexto.** Tomás tiene el servidor hasta el lunes 14 a las 8:00 (no es la
+fecha de entrega) y pidió una versión que aplique el trabajo futuro de §11.
+Se le ofrecieron tres opciones y eligió "Progreso + 300k por etapa, 6M".
+
+**Por qué.** §11 mostró que se aprenden los combates (el golpe al jefe da +1
+al instante) pero no la navegación: en la caminata la única señal es cruzar el
+punto de control, y +0,1 por posición nueva es débil. Además, 100k frames por
+etapa eran ~60 episodios y casi todas las etapas avanzaron por tope.
+
+**Cambios.**
+
+| Cambio | Dónde | Detalle |
+|---|---|---|
+| Recompensa de progreso por potencial | `src/env/rewards.py` (`level_potential`, `RewardConfig.level_progress`), `src/env/kirby_env.py` (`step`) | Φ = avance en el nivel en tiles de scroll: sala 0 → X; sala 2 → 100 + X; sala 3 (árbol, se sube) → 175 + (34 − Y); sala 4 → 215. Cada paso suma `0.1 × (Φ' − Φ)`. Avanzar suma y retroceder resta lo mismo, así que ir y venir no da puntos (shaping basado en potencial, Ng et al., 1999). Saltos de más de 8 tiles (lecturas de transición de sala) y muertes no cuentan; salas sin potencial (sala 1) conservan el último valor. Los rangos se midieron con los save states y exploración guionada |
+| Tope por etapa 100k → 300k frames | `configs/prog_*.yaml` | ~180 episodios por etapa. Umbral (50 %), ventana, ε y repaso sin cambios |
+| Presupuesto 2M → 6M frames | `configs/prog_*.yaml` | Currículo 4,8M (16 × 300k como máximo) + consolidación 1,2M. Evaluación cada 500k y final de 50 episodios |
+| Tests | `tests/test_level_progress.py` | Φ crece a lo largo del nivel, es continuo en los cambios de sala y la recompensa usa ΔΦ. 106 tests pasan |
+
+`level_progress` vale 0 en `base.yaml`, así que los configs anteriores
+(`fine_*`) siguen dando exactamente lo mismo. La recompensa nueva es idéntica
+en los tres grupos: la comparación sigue siendo válida, pero se debe declarar
+que ya no es recompensa esparsa estricta.
+
+**Plan.** 3 grupos × 3 semillas (0–2) × 6M frames, las 9 en paralelo. Con el
+ritmo de §11 (2M en ~1 h 45 min) se esperan ~5 h 30 min: lanzando cerca de las
+21:30 termina hacia las 3:00, con margen para relanzar si algo falla antes de
+las 8:00.
+
+**Prueba local.** Corrida corta de `prog_forward` (40k frames, tope 2k por
+etapa): recorre las 16 etapas, pasa a consolidación, evalúa y guarda
+checkpoint sin errores.
