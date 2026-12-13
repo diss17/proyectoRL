@@ -170,8 +170,8 @@ evalúa la pelea completa (Whispy desde 6) cada 25k frames.
 | Corrida | Frames | Victorias en `arena_hp2` (entrenando) | ¿Pasó de etapa? | Eval. pelea completa |
 |---|---|---|---|---|
 | A + C (`arena_ladder`) | 250k | 5 / 187 (todas con ε ≥ 0,07) | No | 0 % en todas |
-| A + C, más largo | 617k (cortada) | 5 / 1 100 aprox.; **0 desde el frame 150k** | No | 0 % en todas |
-| A + B + C (`arena_ladder_b`, +1 por golpe) | 250k | 8 / 268 | No | 0 % en todas |
+| A + C, más largo | 617k (cortada) | 5 / 305; **0 desde el frame 150k** | No | 0 % en todas |
+| A + B + C (`arena_ladder_b`, +1 por golpe) | 250k | 8 / 281 (4 después del frame 150k) | No | 0 % en todas |
 
 Lo que muestran los datos (`results/arena_ladder*_s0/episodes.csv`):
 
