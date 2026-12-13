@@ -480,7 +480,7 @@ pasos, evaluación del nivel completo con ε = 0,05 (diagnóstico):
 Prueba corta con la ROM real (40k frames): forward y reverse recorren las 16 etapas; forward gana
 episodios en `spawn_c`, las tres de Poppy y `arena_hp2_f`.
 
-## 11. Opción rápida por falta de tiempo (2026-12-13, pendiente de decisión de Tomás)
+## 11. Experimento directo 3×3 a 2M (decidido por Tomás, 2026-12-13, 17:05 hora de Chile)
 
 Tomás no tiene tiempo para la ronda de pruebas 2 (~2,5 h) más el experimento
 de 4M × 5 semillas (~7–8 h). Opción preparada (recomendada): saltar las pruebas
