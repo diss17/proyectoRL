@@ -310,3 +310,22 @@ fps entrenando (`control`, con `train_freq = 1` y GPU):
 - Con este costo, el presupuesto deja de ser la restricción: si D3/D4 (el
   filtro de ε consume ≥ 1,25M de los 1,5M frames del currículo) resulta un
   problema, aumentar el presupuesto o las semillas es barato.
+
+---
+
+## 8. Lanzamiento (2026-12-13, 09:04 hora de Chile)
+
+Tomás lanzó las 15 corridas en el servidor con `bash scripts/launch_runs.sh`,
+en la sesión tmux `kirby`, entorno conda `kirby`, commit `930919b`.
+
+```
+Corridas: 15 | en paralelo: 9 | hilos por corrida: 2 | núcleos: 20
+  carril 0: control:0 control:3      carril 5: reverse:1 reverse:4
+  carril 1: forward:0 forward:3      carril 6: control:2
+  carril 2: reverse:0 reverse:3      carril 7: forward:2
+  carril 3: control:1 control:4      carril 8: reverse:2
+  carril 4: forward:1 forward:4
+```
+
+Término estimado: ~14:00–15:00 hora de Chile. Seguimiento:
+`bash scripts/status.sh`; resultados: `bash scripts/pack_results.sh`.
