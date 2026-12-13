@@ -5,7 +5,7 @@
 #      con evaluaciones y evaluación final.
 #   2. Prueba de reanudación: se corta una corrida con SIGTERM y se reanuda con
 #      --resume auto; debe terminar y no dejar filas duplicadas.
-#   3. Medición de fps con 1, 2 y 3 procesos en paralelo (para elegir --parallel).
+#   3. Medición de fps con varias corridas en paralelo (para elegir --parallel).
 #
 # Uso:  bash scripts/smoke_test.sh [--skip-bench]
 # Resultados en results_smoke/ (no versionado). Se puede borrar después.
@@ -64,8 +64,8 @@ echo "Reanudación OK"
 
 if [[ "$SKIP_BENCH" == "0" ]]; then
   echo
-  echo "== 3. fps con 1, 2 y 3 corridas en paralelo =="
+  echo "== 3. fps con varias corridas en paralelo =="
   bash scripts/benchmark_parallel.sh "$OUT/bench"
 fi
 
-printf '\nSMOKE TEST OK. Siguiente paso: bash scripts/launch_runs.sh --parallel N\n'
+printf '\nSMOKE TEST OK. Siguiente paso: bash scripts/launch_runs.sh --dry-run (y luego sin --dry-run)\n'

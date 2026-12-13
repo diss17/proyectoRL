@@ -263,3 +263,31 @@ esparsa" del diseño (sería idéntico en los 3 grupos, así que la comparación
 forward vs. reverse sigue siendo justa, pero debe declararse en el informe).
 `train_freq = 1` duplica aproximadamente el tiempo de cómputo. No se probó
 con el tope de 1500/4000 pasos (solo con 400).
+
+---
+
+## 7. Smoke test en el servidor (2026-12-13)
+
+Servidor: Ubuntu, 20 núcleos, 62 GB RAM, RTX 4080, entorno conda `kirby`
+(Python 3.11). `setup_server.sh` → `SERVIDOR LISTO`; `smoke_test.sh` → OK
+(3 grupos de punta a punta, corte y reanudación sin filas duplicadas).
+
+fps entrenando (`control`, con `train_freq = 1` y GPU):
+
+| Corridas en paralelo | Hilos por corrida | fps por corrida | fps total |
+|---|---|---|---|
+| 1 | 20 | 740 | 740 |
+| 3 | 6 | 807 | 2 422 |
+| 6 | 3 | 522 | 3 133 |
+| **9** | **2** | **419** | **3 770** |
+
+- Con las 9 a la vez: 2M / 419 fps ≈ **1,3 h por corrida**, todas juntas;
+  con evaluaciones, **~1,5–2 h en total** (antes se estimaban ~32 h en CPU).
+- Que 1 corrida con 20 hilos vaya más lenta (740) que cada una de 3 con 6 hilos
+  (807) es esperable: la red es chica y 20 hilos se estorban entre sí. No
+  afecta porque se lanzan 9 con 2 hilos.
+- Las 9 corridas usan los 20 núcleos; si otra persona usa el servidor, se puede
+  bajar a `--parallel 8` (~5 % más lento en total).
+- Con este costo, el presupuesto deja de ser la restricción: si D3/D4 (el
+  filtro de ε consume ≥ 1,25M de los 1,5M frames del currículo) resulta un
+  problema, aumentar el presupuesto o las semillas es barato.
