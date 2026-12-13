@@ -456,3 +456,19 @@ def test_boss_hit_reward_is_off_by_default_and_counts_hits(tmp_path) -> None:
     env.pyboy.memory[BOSS_HP] = 4
     _, reward, _, _, _ = env.step(0)
     assert reward == pytest.approx(2.0)
+
+
+def test_new_cell_reward_counts_each_scroll_position_once(tmp_path) -> None:
+    env = make_env(
+        tmp_path, reward={"win": 10.0, "death": -5.0, "damage": -0.5, "new_cell": 0.1}
+    )
+    env.pyboy.memory[HP] = 6
+    env.pyboy.memory[ROOM] = 0
+    env.reset(options={"stage": "spawn"})
+    _, reward, _, _, _ = env.step(0)          # misma posición que al inicio
+    assert reward == pytest.approx(0.0)
+    env.pyboy.memory[0xD051] = 5              # scroll X nuevo
+    _, reward, _, _, _ = env.step(0)
+    assert reward == pytest.approx(0.1)
+    _, reward, _, _, _ = env.step(0)          # ya visitada
+    assert reward == pytest.approx(0.0)

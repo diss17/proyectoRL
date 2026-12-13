@@ -169,3 +169,18 @@ def test_epsilon_gate_tolerates_float_rounding() -> None:
     sched = CurriculumScheduler(["arena", "door"], window=1, threshold=0.5, epsilon_gate=0.10)
     eps = EpsilonSchedule(0.3, 0.1, 150_000).value(10**9)  # 0.10000000000000003
     assert sched.record_episode("arena", True, epsilon=eps) is True
+
+
+def test_max_frames_per_stage_forces_advance() -> None:
+    sched = CurriculumScheduler(
+        ["arena", "door"], window=2, threshold=0.85, epsilon_gate=1.0, max_frames_per_stage=100
+    )
+    sched.record_episode("arena", False)
+    sched.add_frames("arena", 99)
+    assert sched.maybe_advance() is None
+    sched.add_frames("arena", 1)
+    assert sched.maybe_advance() == "door"
+    assert "tope" in sched.transitions[0]["criterion"]
+    restored = CurriculumScheduler(["arena", "door"])
+    restored.load_state_dict(sched.state_dict())
+    assert restored.max_frames_per_stage == 100

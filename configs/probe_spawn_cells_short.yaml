@@ -1,0 +1,31 @@
+# RONDA DE PRUEBAS (2026-12-13). No es parte del experimento principal.
+# Pregunta: ¿ayuda un tope de 1500 pasos (más episodios) además de +0.1 por posición nueva?
+# Todas: semilla 0, 1M frames, misma base (base.yaml: +1 por golpe, train_freq 1,
+# epsilon_end 0.1), ε decae en 250k (no 500k) para ver aprendizaje en 1M.
+# Ver docs/registro_preparacion.md §9.
+defaults: base.yaml
+
+env:
+  max_steps_per_episode: 1500
+  reward:
+    new_cell: 0.1
+
+agent:
+  epsilon_decay_frames: 250000
+  epsilon_stage_decay_frames: 60000
+
+curriculum:
+  enabled: true
+  sequence: ["spawn"]
+  frames: 1000000
+  consolidation_frames: 0
+  replay_prob: 0.0
+
+train:
+  total_frames: 1000000
+  eval_every_frames: 125000
+  eval_episodes: 10
+  final_eval_episodes: 30
+  eval_stage: "spawn"
+  eval_goal: null               # meta local de la etapa
+  run_name: "probe_spawn_cells_short"

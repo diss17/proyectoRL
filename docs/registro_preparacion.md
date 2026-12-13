@@ -343,3 +343,46 @@ Término estimado: ~14:00–15:00 hora de Chile. Seguimiento:
   `src.train` de cada corrida y, si no existe, muestra `DETENIDA`.
 - Siguiente paso: diagnóstico por etapa (avances, victorias con ε ≤ 0,1,
   duración de episodios) antes de cambiar la configuración.
+
+---
+
+## 9. Diagnóstico de la primera tanda y ronda de pruebas (2026-12-13)
+
+### Diagnóstico (`results/*/episodes.csv`, `evals.csv`, logs)
+
+| Grupo | Etapa en la que quedó | Victorias en esa etapa | Largo medio | Evals |
+|---|---|---|---|---|
+| control (s0–s4) | `spawn` (nivel completo) | **0** en 4M frames | ~3 500–3 960 pasos de 4 000 (timeout) | 0 %, 10/10 cortados |
+| forward (s0–s4) | `spawn`, nunca avanzó | **0** | ~3 000–3 990 | 0 %, 10/10 cortados |
+| reverse (s0–s4) | `arena_hp2`, nunca avanzó | 3,6–7,4 % (≈ 7 % en los últimos 200 ep.) | ~190–220 | 0 %, 10/10 cortados |
+
+- Ningún grupo superó su primera etapa: no hubo comparación de currículos.
+- En `spawn` el agente nunca vio la recompensa de meta: no tiene de qué
+  aprender. Con episodios de ~16 000 frames solo hubo ~250 episodios en 4M.
+- Forward se comportó igual que control (nunca salió de `spawn`).
+- Reverse aprende algo en `arena_hp2`, pero lejos del 85 % exigido.
+
+### Ronda de pruebas (decidido por Tomás)
+
+Nueve configuraciones cortas (`configs/probe_*.yaml`, 1M frames, semilla 0,
+9 en paralelo en el servidor, ~1 h). Cambios de código, inactivos por defecto:
+
+- `reward.new_cell`: recompensa por cada posición de scroll (sala, X, Y) nueva
+  en el episodio. A diferencia de `reward.progress` (solo avance en X), también
+  premia la subida vertical de `door`.
+- `curriculum.max_frames_per_stage`: en modo adaptativo, si una etapa agota ese
+  tope sin llegar al umbral, se avanza igual (queda registrado como "tope").
+
+| Config | Qué prueba |
+|---|---|
+| `probe_spawn_cells` | `spawn` sola con `new_cell = 0,1` |
+| `probe_spawn_x` | `spawn` sola con `progress = 0,1` (avance en X) |
+| `probe_spawn_cells_short` | ídem `new_cell` + tope de 1 500 pasos (más episodios) |
+| `probe_mid_cells` | `mid` sola con `new_cell` |
+| `probe_door_cells` | `door` sola con `new_cell` |
+| `probe_control_cells` | control con `new_cell` |
+| `probe_forward_cells` | forward con `new_cell`, umbral 50 %, tope 120k/etapa |
+| `probe_reverse_cells` | reverse ídem |
+| `probe_reverse_nocells` | reverse con umbral 50 % y tope, sin `new_cell` |
+
+En todas, ε decae en 250k (no 500k) para ver aprendizaje dentro de 1M.

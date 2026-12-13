@@ -20,6 +20,9 @@ class RewardConfig:
     # Opción B (no usada en el experimento principal salvo decisión explícita):
     # recompensa por cada punto de vida que pierde el jefe o mini-jefe.
     boss_hit: float = 0.0
+    # Exploración: recompensa por cada posición de scroll (sala, X, Y) nueva en
+    # el episodio. Sirve también en la subida vertical del árbol (door).
+    new_cell: float = 0.0
 
     @classmethod
     def from_config(cls, raw: dict | None) -> "RewardConfig":
@@ -35,6 +38,7 @@ def compute_reward(
     x_progress: float = 0.0,
     truncated: bool = False,
     boss_hits: int = 0,
+    new_cells: int = 0,
 ) -> float:
     """Recompensa escalar de un paso de agente."""
     reward = 0.0
@@ -48,6 +52,8 @@ def compute_reward(
         reward += cfg.progress * float(x_progress)
     if cfg.boss_hit and boss_hits > 0:
         reward += cfg.boss_hit * int(boss_hits)
+    if cfg.new_cell and new_cells > 0:
+        reward += cfg.new_cell * int(new_cells)
     if truncated and not (won or died):
         reward += cfg.timeout
     return float(reward)
@@ -56,5 +62,6 @@ def compute_reward(
 def describe(cfg: RewardConfig) -> str:
     return (
         f"win={cfg.win} death={cfg.death} damage={cfg.damage} "
-        f"progress={cfg.progress} timeout={cfg.timeout} boss_hit={cfg.boss_hit}"
+        f"progress={cfg.progress} timeout={cfg.timeout} boss_hit={cfg.boss_hit} "
+        f"new_cell={cfg.new_cell}"
     )
