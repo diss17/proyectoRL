@@ -479,3 +479,14 @@ pasos, evaluación del nivel completo con ε = 0,05 (diagnóstico):
 
 Prueba corta con la ROM real (40k frames): forward y reverse recorren las 16 etapas; forward gana
 episodios en `spawn_c`, las tres de Poppy y `arena_hp2_f`.
+
+## 11. Opción rápida por falta de tiempo (2026-12-13, pendiente de decisión de Tomás)
+
+Tomás no tiene tiempo para la ronda de pruebas 2 (~2,5 h) más el experimento
+de 4M × 5 semillas (~7–8 h). Opción preparada (recomendada): saltar las pruebas
+y correr directamente el experimento con etapas cortas, `configs/fine_*.yaml`:
+3 grupos × 3 semillas × 2M frames, las 9 a la vez (~2,5 h). Mismos ajustes que
+`probe2_forward_fine` / `probe2_reverse_fine` (sin costo por paso), evaluación
+oficial greedy y 50 episodios en la evaluación final. Un checkpoint se puede
+re-evaluar con ε = 0,05 como diagnóstico:
+`python -m src.evaluate --checkpoint <ruta> --epsilon 0.05`.

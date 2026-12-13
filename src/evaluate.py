@@ -145,6 +145,8 @@ def main() -> None:
         default=None,
         help="corta un episodio tras N pasos sin progreso (por defecto, el del config)",
     )
+    parser.add_argument("--epsilon", type=float, default=0.0,
+                        help="ε de la política evaluada (0 = greedy, la métrica oficial)")
     args = parser.parse_args()
 
     import torch
@@ -176,6 +178,7 @@ def main() -> None:
             if args.stall_steps is not None
             else cfg.get("train", {}).get("eval_stall_steps")
         ),
+        epsilon=args.epsilon,
     )
     env.close()
 
