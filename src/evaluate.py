@@ -30,8 +30,13 @@ def evaluate_policy(
     max_steps: int | None = None,
     seed: int | None = None,
     stall_steps: int | None = None,
+    epsilon: float = 0.0,
 ) -> dict[str, Any]:
     """Corre `episodes` episodios sin exploración y reporta victorias.
+
+    Con `epsilon > 0` la política es ε-greedy (diagnóstico: una política
+    greedy determinista puede quedar atascada en un bucle aunque haya
+    aprendido algo; con un poco de azar se ve si sabe avanzar).
 
     Con `seed`, el episodio i usa `reset(seed=seed + i)`: los no-ops iniciales
     varían entre episodios pero son los mismos en cada evaluación y en cada
@@ -61,7 +66,7 @@ def evaluate_policy(
         was_stalled = False
 
         while not done:
-            action = agent.act(obs, epsilon=0.0)
+            action = agent.act(obs, epsilon=epsilon)
             obs, reward, terminated, truncated, info = env.step(action)
             ep_return += reward
             steps += 1
@@ -87,6 +92,7 @@ def evaluate_policy(
         "return_std": float(np.std(returns)) if returns else float("nan"),
         "length_mean": float(np.mean(lengths)) if lengths else float("nan"),
         "stalled": stalled,
+        "epsilon": epsilon,
     }
 
 

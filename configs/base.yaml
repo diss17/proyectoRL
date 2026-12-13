@@ -16,6 +16,7 @@ env:
 
   # Episodio
   max_steps_per_episode: 4000   # pasos de agente (no frames)
+  stage_max_steps: null         # tope propio de episodios de una etapa (etapas cortas)
   max_frames_per_episode: 20000 # presupuesto duro en frames
 
   # Estocasticidad: PyBoy es determinista, así que sin esto todos los episodios
@@ -70,6 +71,8 @@ env:
     # Idéntico en los 3 grupos. Rompe la recompensa estrictamente esparsa: declararlo
     # en el informe. Sin esto el agente no ganó la arena en ninguna prueba.
     boss_hit: 1.0
+    new_cell: 0.0               # +x por posición de scroll nueva (solo en pruebas)
+    step: 0.0                   # costo por paso (idea avance-3; solo en pruebas)
 
 agent:
   gamma: 0.997                  # horizonte ~330 pasos; clave con recompensa terminal
@@ -120,6 +123,9 @@ train:
   # evaluación; el entrenamiento no cambia. null = sin corte.
   eval_stall_steps: 750
   eval_max_steps: null          # null = el tope del entorno (max_steps_per_episode)
+  eval_epsilon: 0.0             # 0 = greedy (métrica oficial). >0 solo como diagnóstico
+  # true = un timeout corta el bootstrap como si fuera terminal (idea avance-3).
+  timeout_terminal: false
   # `last.pt` se sobrescribe cada N frames (para reanudar si se corta la sesión).
   # Además se guarda una copia etiquetada en cada evaluación y fin de fase.
   checkpoint_every_frames: 100000

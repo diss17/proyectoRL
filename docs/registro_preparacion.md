@@ -409,3 +409,73 @@ aplicar aún:
 
 - Timeout terminal con costo de −0,01 por paso.
 - Etapa `arena_hp1` (una política aleatoria gana ~22 % ahí).
+
+## 10. Etapas cortas (Tomás eligió "Más etapas cortas", 2026-12-13)
+
+### Qué se encontró al generarlas
+
+- **Una política aleatoria sí recorre `spawn`, `mid` y `door`** si se la deja
+  reintentar desde el punto más lejano alcanzado (Go-Explore). Los caminos sin
+  recibir daño miden ~1 600 frames (spawn), ~1 650 (mid) y ~1 170 (door), es
+  decir 300–400 pasos de agente. El problema del agente no es que el nivel sea
+  imposible, sino que la meta queda demasiado lejos para descubrirla por azar.
+- **Poppy Bros. Sr. tiene 3 de vida** (no 6) y una política aleatoria **nunca**
+  le gana desde el inicio (0/200 intentos). Este combate estaba escondido dentro
+  de `spawn` y es otra razón de las 0 victorias. Partido en un golpe por etapa,
+  el azar gana 11 %, 16 % y 11 %.
+- En la arena, con el azar: 6→4 4 %, 4→2 4 %, 2→0 1 %, 2→1 18 %, 1→0 21 %.
+  Por eso se adopta `arena_hp1` (idea de la rama avance-3).
+
+### Diseño
+
+16 etapas, cada una termina donde empieza la siguiente (forward y reverse
+siguen siendo el mismo conjunto en orden opuesto):
+
+    spawn_s → spawn_b → spawn_c → poppy → poppy_hp2 → poppy_hp1 →
+    mid_s → mid_b → mid_c → door_s → door_b → door_c →
+    arena_f → arena_hp4_f → arena_hp2_f → arena_hp1 → (Whispy derrotado)
+
+- Nuevo **punto de control** por etapa (`Stage.checkpoint`): llegar a una etapa
+  que empieza a mitad de una sala exige estar en esa sala y haber pasado su
+  coordenada de scroll (X mínima; en el árbol, Y máxima porque se sube).
+- Metas de jefe con `target`: `Goal("boss", "poppy", k)` se arma en la sala de
+  Poppy. Las metas de Whispy no cambian.
+- Las secuencias originales (`forward`, `reverse`, 6 etapas) siguen
+  disponibles: las nuevas se llaman `forward_fine` y `reverse_fine`. Pasar el
+  experimento principal a ellas queda pendiente de los resultados de esta ronda.
+
+### Herramientas
+
+- `tools/make_waypoints.py`: Go-Explore simplificado que busca un camino sin
+  daño hasta la sala destino y guarda save states en los cortes.
+- `tools/make_arena_substates.py`: ahora acepta `--room` y `--prefix` (sirve
+  para Poppy Bros. Sr.).
+- `tools/verify_saves.py`: verifica los 16 archivos y la cadena de metas.
+
+### Opciones nuevas (inactivas por defecto en `base.yaml`)
+
+| Opción | Qué hace |
+|---|---|
+| `env.stage_max_steps` | Tope de pasos de los episodios de una etapa (el nivel completo sigue en 4 000) |
+| `env.reward.step` | Costo por paso (avance-3: −0,01) |
+| `train.timeout_terminal` | El timeout corta el bootstrap como un estado terminal (avance-3) |
+| `train.eval_epsilon` | ε de la evaluación (0 = greedy, la métrica oficial) |
+
+### Ronda de pruebas 2
+
+Cinco configs (`configs/probe2_*.yaml`), 2M frames, +0,1 por posición nueva,
+umbral 50 % con tope de 100k frames por etapa, episodios de etapa de 500
+pasos, evaluación del nivel completo con ε = 0,05 (diagnóstico):
+
+| Config | Semillas | Qué prueba |
+|---|---|---|
+| `probe2_forward_fine` | 0, 1 | forward en 16 etapas |
+| `probe2_reverse_fine` | 0, 1 | reverse en 16 etapas |
+| `probe2_forward_fine_step` | 0, 1 | ídem + costo −0,01 por paso y timeout terminal |
+| `probe2_reverse_fine_step` | 0, 1 | ídem |
+| `probe2_control` | 0, 1 | nivel completo, mismo presupuesto |
+
+10 corridas en paralelo (~2 h en el servidor).
+
+Prueba corta con la ROM real (40k frames): forward y reverse recorren las 16 etapas; forward gana
+episodios en `spawn_c`, las tres de Poppy y `arena_hp2_f`.

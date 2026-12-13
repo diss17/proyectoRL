@@ -150,6 +150,7 @@ EVAL_FIELDS = [
     "length_mean",
     "stalled",        # episodios cortados por falta de progreso
     "wall_seconds",   # duración de la evaluación (reloj)
+    "epsilon",        # ε de la política evaluada (0 = greedy)
 ]
 
 

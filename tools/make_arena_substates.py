@@ -18,6 +18,9 @@ pase el parpadeo del golpe y se guarda el estado:
 Uso:
     python tools/make_arena_substates.py                 # objetivos 4 y 2
     python tools/make_arena_substates.py --targets 4 2 --seed 2
+    python tools/make_arena_substates.py --source saves/phase0_whispy_hp2.state --targets 1
+    python tools/make_arena_substates.py --source saves/phase3_poppy.state --room 2 \
+        --prefix phase3_poppy --targets 2 1        # Poppy Bros. Sr. (3 de vida)
 
 Los archivos versionados se generaron con `--seed 2` (Kirby llega con hp = 6,
 vidas = 5, igual que las otras etapas). Con otras semillas Kirby puede llegar
@@ -70,12 +73,12 @@ def random_plan(rng: random.Random, length: int) -> list[tuple[int, int]]:
     return [(rng.randrange(len(ACTIONS)), rng.choice((4, 8, 16, 24))) for _ in range(length)]
 
 
-def alive(now: dict[str, int], before: dict[str, int]) -> bool:
-    """Kirby sigue vivo en la arena y el jefe no se reinició (señal de muerte)."""
+def alive(now: dict[str, int], before: dict[str, int], room: int = ARENA_ROOM) -> bool:
+    """Kirby sigue vivo en la sala del jefe y el jefe no se reinició (señal de muerte)."""
     return (
         now["hp"] > 0
         and now["lives"] == before["lives"]
-        and now["room"] == ARENA_ROOM
+        and now["room"] == room
         and now["boss"] <= before["boss"]
     )
 
@@ -91,6 +94,10 @@ def main() -> int:
     parser.add_argument("--source", type=pathlib.Path, default=pathlib.Path("saves/phase0_whispy.state"))
     parser.add_argument("--out-dir", type=pathlib.Path, default=pathlib.Path("saves"))
     parser.add_argument("--targets", type=int, nargs="+", default=[4, 2])
+    parser.add_argument("--room", type=int, default=ARENA_ROOM,
+                        help="sala del jefe (4 = Whispy; 2 = Poppy Bros. Sr.)")
+    parser.add_argument("--prefix", default="phase0_whispy",
+                        help="nombre base de los archivos: <prefix>_hp<k>.state")
     parser.add_argument("--tries", type=int, default=64, help="tramos probados por iteración")
     parser.add_argument("--length", type=int, default=12, help="acciones por tramo")
     parser.add_argument("--settle", type=int, default=90, help="frames sin input para validar y antes de guardar")
@@ -109,8 +116,8 @@ def main() -> int:
 
     start = read(pyboy)
     print(f"Inicio: {start}")
-    if start["room"] != ARENA_ROOM or start["boss"] == 0:
-        print("ERROR: el estado de origen no es la arena con el jefe vivo")
+    if start["room"] != args.room or start["boss"] == 0:
+        print(f"ERROR: el estado de origen no está en la sala {args.room} con el jefe vivo")
         return 1
     targets = sorted({t for t in args.targets if 0 < t < start["boss"]}, reverse=True)
 
@@ -126,7 +133,7 @@ def main() -> int:
             restore(pyboy, current)
             play(pyboy, plan)
             after = read(pyboy)
-            if not alive(after, here):
+            if not alive(after, here, args.room):
                 continue
             hits = here["boss"] - after["boss"]
             hp_lost = here["hp"] - after["hp"]
@@ -144,7 +151,7 @@ def main() -> int:
             play(pyboy, plan + [(0, args.settle)])
             check = read(pyboy)
             # También descarta golpes ya "en camino" que llegan durante la espera.
-            if alive(check, here) and here["hp"] - check["hp"] <= args.max_hp_loss:
+            if alive(check, here, args.room) and here["hp"] - check["hp"] <= args.max_hp_loss:
                 best = (None, plan)
                 break
         if best is None:
@@ -166,12 +173,12 @@ def main() -> int:
             # Dejar pasar el parpadeo del golpe sin input y comprobar que sigue igual.
             play(pyboy, [(0, args.settle)])
             settled = read(pyboy)
-            if settled["boss"] != target or not alive(settled, now):
+            if settled["boss"] != target or not alive(settled, now, args.room):
                 print(f"  aviso: tras esperar, el estado cambió ({settled}); se reintenta")
                 restore(pyboy, current)
                 targets.insert(0, target)
                 break
-            out = args.out_dir / f"phase0_whispy_hp{target}.state"
+            out = args.out_dir / f"{args.prefix}_hp{target}.state"
             with out.open("wb") as fh:
                 pyboy.save_state(fh)
             print(f"  GUARDADO {out}: {settled}")

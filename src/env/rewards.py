@@ -23,6 +23,9 @@ class RewardConfig:
     # Exploración: recompensa por cada posición de scroll (sala, X, Y) nueva en
     # el episodio. Sirve también en la subida vertical del árbol (door).
     new_cell: float = 0.0
+    # Costo por paso (idea de la rama avance-3, p. ej. -0.01): empuja a
+    # terminar rápido en vez de esconderse hasta el timeout.
+    step: float = 0.0
 
     @classmethod
     def from_config(cls, raw: dict | None) -> "RewardConfig":
@@ -41,7 +44,7 @@ def compute_reward(
     new_cells: int = 0,
 ) -> float:
     """Recompensa escalar de un paso de agente."""
-    reward = 0.0
+    reward = float(cfg.step)
     if won:
         reward += cfg.win
     if died:
@@ -63,5 +66,5 @@ def describe(cfg: RewardConfig) -> str:
     return (
         f"win={cfg.win} death={cfg.death} damage={cfg.damage} "
         f"progress={cfg.progress} timeout={cfg.timeout} boss_hit={cfg.boss_hit} "
-        f"new_cell={cfg.new_cell}"
+        f"new_cell={cfg.new_cell} step={cfg.step}"
     )

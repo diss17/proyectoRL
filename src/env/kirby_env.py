@@ -34,6 +34,12 @@ class KirbyEnv(gym.Env):
         self.screen_size = tuple(cfg.get("screen_size", (84, 84)))
         self.grayscale = bool(cfg.get("grayscale", True))
         self.max_steps = int(cfg.get("max_steps_per_episode", 4000))
+        # Tope de pasos para episodios de una etapa con su meta local (etapas
+        # cortas). El nivel completo (meta explícita, p. ej. "boss") usa
+        # `max_steps_per_episode`. null = sin tope propio.
+        stage_cap = cfg.get("stage_max_steps")
+        self.stage_max_steps = int(stage_cap) if stage_cap else None
+        self._episode_max_steps = self.max_steps
         self.max_frames = int(cfg.get("max_frames_per_episode", 20000))
         self.strict_goal_check = bool(cfg.get("strict_goal_check", True))
         # PyBoy es determinista: sin no-ops aleatorios al reset, todos los
@@ -131,6 +137,11 @@ class KirbyEnv(gym.Env):
 
         self.goal = self._resolve_goal(options.get("goal"), stage_id)
         self._configure_goal()
+        local_goal = options.get("goal") is None
+        self._episode_max_steps = (
+            min(self.max_steps, self.stage_max_steps)
+            if local_goal and self.stage_max_steps else self.max_steps
+        )
 
         self.episode_steps = 0
         self.episode_frames = 0
@@ -162,10 +173,12 @@ class KirbyEnv(gym.Env):
 
         if goal.kind == "reach":
             room = info.get("room")
-            if self._target_room is not None and room == self._target_room:
+            target = get_stage(goal.target or "")
+            already = target.reached(room, info.get("pos_x"), info.get("pos_y"), self._target_room)
+            if self._target_room is not None and already:
                 raise ValueError(
-                    f"El save state de {self.stage_id!r} ya está en la sala destino "
-                    f"({room}). Revisa `room_ids` o el save state."
+                    f"El save state de {self.stage_id!r} ya está en el destino "
+                    f"(sala {room}). Revisa `room_ids`, el punto de control o el save state."
                 )
             if room is None:
                 raise ValueError(
@@ -223,7 +236,7 @@ class KirbyEnv(gym.Env):
 
         self.episode_steps += 1
         truncated = (
-            self.episode_steps >= self.max_steps
+            self.episode_steps >= self._episode_max_steps
             or self.episode_frames >= self.max_frames
         ) and not (won or died)
 
@@ -325,7 +338,10 @@ class KirbyEnv(gym.Env):
 
         if goal.kind == "reach":
             room = raw.get("room")
-            if self._target_room is None or room != self._target_room:
+            if self._target_room is None:
+                return False
+            target = get_stage(goal.target or "")
+            if not target.reached(room, raw.get("pos_x"), raw.get("pos_y"), self._target_room):
                 return False
             if not goal.defeat_boss:
                 return True
@@ -341,8 +357,9 @@ class KirbyEnv(gym.Env):
             return True
         boss_hp = raw.get("boss_hp")
         # `boss_hp` es la vida del jefe *actual*: al inicio de la sala 2 es la de
-        # Poppy Bros. Sr. Solo se arma la meta dentro de la arena de Whispy.
-        arena_room = self._room_of("arena")
+        # Poppy Bros. Sr. Solo se arma la meta dentro de la sala del jefe de la
+        # meta (la arena de Whispy, salvo que `goal.target` diga otra etapa).
+        arena_room = self._room_of(goal.target or "arena")
         in_arena = arena_room is None or raw.get("room") == arena_room
         if in_arena and boss_hp is not None and boss_hp > 0:
             # El jefe ya apareció: a partir de aquí, llegar a 0 es victoria.

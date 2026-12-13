@@ -247,6 +247,7 @@ def run(cfg: dict[str, Any], resume: Path | str | None = None) -> None:
     ckpt_every = int(train_cfg.get("checkpoint_every_frames", 250_000))
     log_every = int(train_cfg.get("log_every_episodes", 10))
     train_freq = int(cfg["agent"].get("train_freq", 4))
+    timeout_terminal = bool(cfg["train"].get("timeout_terminal", False))
 
     eval_env: KirbyEnv | None = None
     # Evaluaciones y checkpoints en una grilla fija (múltiplos de eval_every),
@@ -315,8 +316,12 @@ def run(cfg: dict[str, Any], resume: Path | str | None = None) -> None:
                     done = terminated or truncated
 
                     # Solo `terminated` corta el bootstrap: un timeout no es un
-                    # estado terminal del MDP.
-                    agent.push(obs, action, reward, next_obs, terminated)
+                    # estado terminal del MDP. Con `train.timeout_terminal`
+                    # (idea de la rama avance-3) el timeout también corta el
+                    # bootstrap, así su penalización no se diluye con el
+                    # descuento (γ^pasos) ni se "promete" valor futuro.
+                    stop_bootstrap = terminated or (truncated and timeout_terminal)
+                    agent.push(obs, action, reward, next_obs, stop_bootstrap)
                     if env.episode_steps % train_freq == 0:
                         loss = agent.update()
                         if loss is not None:
@@ -495,6 +500,7 @@ def _run_eval(
         seed=EVAL_SEED,
         max_steps=int(eval_max_steps) if eval_max_steps else None,
         stall_steps=int(stall_steps) if stall_steps else None,
+        epsilon=float(train_cfg.get("eval_epsilon") or 0.0),
     )
     metrics.update(
         frame=int(frame),
