@@ -4,8 +4,11 @@ Para cada `<grupo>_s<semilla>` muestra frames, porcentaje, fps reciente, ETA,
 etapa actual del currículo, última evaluación y estado:
 
 - `terminada`: existe `final_eval.json`.
-- `corriendo`: `episodes.csv` se modificó hace menos de 10 min.
-- `detenida`: tiene avance pero no se mueve (¿se cortó? relanza launch_runs.sh).
+- `corriendo`: hay un proceso `src.train` vivo para esa corrida.
+- `DETENIDA`: tiene avance pero no hay proceso (se detuvo o se cortó; se
+  retoma con launch_runs.sh).
+- Si no se pueden listar procesos (p. ej. otra máquina), se usa la hora de
+  modificación de `episodes.csv` (< 10 min = corriendo).
 
 Uso:
     python tools/run_status.py [results]
@@ -24,6 +27,29 @@ import yaml
 STALE_SECONDS = 600
 
 
+def _live_runs() -> set[str] | None:
+    """Nombres `<grupo>_s<semilla>` con un proceso src.train vivo (None si no se sabe)."""
+    import re
+    import subprocess
+
+    try:
+        out = subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0:
+        return None
+    live: set[str] = set()
+    for line in out.stdout.splitlines():
+        if "src.train" not in line:
+            continue
+        cfg = re.search(r"--config\s+\S*?([A-Za-z0-9_]+)\.yaml", line)
+        seed = re.search(r"--seed\s+(\d+)", line)
+        name = re.search(r"--run-name\s+(\S+)", line)
+        if cfg and seed:
+            live.add(f"{name.group(1) if name else cfg.group(1)}_s{seed.group(1)}")
+    return live
+
+
 def _tail_rows(path: Path, n: int = 50) -> list[dict[str, str]]:
     if not path.is_file():
         return []
@@ -39,7 +65,7 @@ def _fmt_hours(seconds: float) -> str:
     return f"{h}h{m:02d}"
 
 
-def status(run_dir: Path) -> dict[str, str]:
+def status(run_dir: Path, live: set[str] | None = None) -> dict[str, str]:
     cfg_path = run_dir / "config.yaml"
     total = 0
     if cfg_path.is_file():
@@ -71,14 +97,22 @@ def status(run_dir: Path) -> dict[str, str]:
         final = json.loads((run_dir / "final_eval.json").read_text(encoding="utf-8"))
         state = f"terminada (final {float(final.get('win_rate', 0)):.0%})"
         frame = max(frame, total)
-    elif episodes and time.time() - (run_dir / "episodes.csv").stat().st_mtime < STALE_SECONDS:
+    elif live is not None and run_dir.name in live:
+        state = "corriendo"
+    elif live is None and episodes and (
+        time.time() - (run_dir / "episodes.csv").stat().st_mtime < STALE_SECONDS
+    ):
         state = "corriendo"
     elif episodes:
         state = "DETENIDA"
     else:
         state = "sin datos"
 
-    eta = (total - frame) / fps if fps == fps and fps > 0 and total > frame else float("nan")
+    eta = (
+        (total - frame) / fps
+        if state == "corriendo" and fps == fps and fps > 0 and total > frame
+        else float("nan")
+    )
     last_eval = (
         f"{float(evals[-1]['win_rate']):.0%} @ {int(evals[-1]['frame']) // 1000}k" if evals else "-"
     )
@@ -101,7 +135,8 @@ def main() -> None:
     if not runs:
         print(f"No hay corridas en {results}/")
         return
-    rows = [status(p) for p in runs]
+    live = _live_runs()
+    rows = [status(p, live) for p in runs]
     cols = list(rows[0])
     widths = {c: max(len(c), *(len(r[c]) for r in rows)) for c in cols}
     print("  ".join(c.ljust(widths[c]) for c in cols))

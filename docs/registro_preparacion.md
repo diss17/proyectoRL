@@ -329,3 +329,17 @@ Corridas: 15 | en paralelo: 9 | hilos por corrida: 2 | núcleos: 20
 
 Término estimado: ~14:00–15:00 hora de Chile. Seguimiento:
 `bash scripts/status.sh`; resultados: `bash scripts/pack_results.sh`.
+
+### Resultado de la primera tanda y detención (2026-12-13, ~13:30 hora de Chile)
+
+- Las 9 corridas de las semillas 0–2 terminaron los 4M frames con **0 % de
+  victorias full-level** en todas las evaluaciones y en la final, en los 3 grupos.
+- `reverse_s3` y `reverse_s4` seguían en su primera etapa (`arena_hp2`) a
+  ~1,5M frames: reverse no superó ni la sub-etapa más fácil.
+- Decisión de Tomás: detener las 6 corridas de las semillas 3–4
+  (`stop_runs.sh`, a ~1,5M frames; quedaron con checkpoint y se pueden retomar).
+- Corrección: `status.sh` marcaba "corriendo" durante 10 min a las corridas
+  detenidas (usaba la hora de modificación del CSV). Ahora busca el proceso
+  `src.train` de cada corrida y, si no existe, muestra `DETENIDA`.
+- Siguiente paso: diagnóstico por etapa (avances, victorias con ε ≤ 0,1,
+  duración de episodios) antes de cambiar la configuración.
