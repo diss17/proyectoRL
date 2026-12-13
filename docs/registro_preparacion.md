@@ -158,6 +158,43 @@ ningún currículo complete sus 6 etapas. Alternativas posibles: bajar
 
 ---
 
-## 5. Validación de A + C en la arena
+## 5. Validación de A + C en la arena (2026-12-13): **no basta**
 
-PENDIENTE (se completa al terminar las corridas).
+Corridas cortas en la nube (4 núcleos, ~600 fps con una corrida y ~400 fps
+por corrida con dos a la vez), semilla 0. Currículo inverso solo dentro de la
+arena (`arena_hp2 → arena_hp4 → arena`), config
+[`configs/arena_ladder.yaml`](../configs/arena_ladder.yaml): ε decae en 150k,
+para avanzar se pide 60 % en 20 episodios con ε ≤ 0,3, tope de 1500 pasos. Se
+evalúa la pelea completa (Whispy desde 6) cada 25k frames.
+
+| Corrida | Frames | Victorias en `arena_hp2` (entrenando) | ¿Pasó de etapa? | Eval. pelea completa |
+|---|---|---|---|---|
+| A + C (`arena_ladder`) | 250k | 5 / 187 (todas con ε ≥ 0,07) | No | 0 % en todas |
+| A + C, más largo | 617k (cortada) | 5 / 1 100 aprox.; **0 desde el frame 150k** | No | 0 % en todas |
+| A + B + C (`arena_ladder_b`, +1 por golpe) | 250k | 8 / 268 | No | 0 % en todas |
+
+Lo que muestran los datos (`results/arena_ladder*_s0/episodes.csv`):
+
+1. **Ni con 2 golpes de distancia aprende a ganar.** Las pocas victorias
+   ocurren mientras explora (≈ 2–4 % de los episodios, lo mismo que una
+   política aleatoria); cuando ε llega a 0,05, desaparecen.
+2. **Sigue aprendiendo a alargar los episodios.** Con A + C la duración media
+   sube de ~230 pasos (muere rápido) a ~700–1000 pasos desde el frame 150k, y
+   varias evaluaciones terminan con los 10 episodios cortados por falta de
+   progreso (escondido).
+3. **Por qué C no quita el incentivo a esconderse:** con γ = 0,997, una
+   penalización a 1500 pasos de distancia pesa 0,997^1500 ≈ 1 % de su valor
+   (−5 → −0,06 visto desde el inicio), mientras que morir a los ~250 pasos pesa
+   0,997^250 ≈ 47 % (−5 → −2,4, más los −0,5 por golpe recibido). Para la red,
+   retrasar la muerte sigue valiendo la pena.
+4. **+1 por golpe (B) tampoco lo destrabó en 250k**, aunque la duración no se
+   disparó como en A + C.
+
+Efecto secundario positivo: las corridas son deterministas (las curvas de
+`arena_ladder_s0` y `arena_ladder_750k_s0` son idénticas hasta 250k) y el corte
+de evaluaciones funcionó (19 s por evaluación en vez de minutos).
+
+**Conclusión:** con la configuración actual, reverse quedaría atascado en su
+primera etapa (`arena_hp2`) y forward en las últimas. Lanzar las 9 corridas así
+probablemente daría 0 % en los tres grupos. Decisión pendiente con el equipo
+(ver el hilo del proyecto).
