@@ -198,3 +198,24 @@ de evaluaciones funcionó (19 s por evaluación en vez de minutos).
 primera etapa (`arena_hp2`) y forward en las últimas. Lanzar las 9 corridas así
 probablemente daría 0 % en los tres grupos. Decisión pendiente con el equipo
 (ver el hilo del proyecto).
+
+---
+
+## 6. Ajustes de la arena (Tomás eligió "seguir ajustando aquí", 2026-12-13)
+
+Objetivo: encontrar una configuración en la que el agente aprenda a ganar al
+menos la sub-etapa más fácil (`arena_hp2`) antes de lanzar las 9 corridas.
+
+| Prueba | Cambios respecto de §5 | Frames | Resultado |
+|---|---|---|---|
+| Tope corto | `max_steps_per_episode` 1500 → 400 | 250k | 3 victorias / 218, todas con ε alto; 0 % en evals |
+| Tope corto + B | ídem + `boss_hit = +1` | 250k | 8 / 269, todas antes del frame 100k; 0 % en evals |
+| Políticas guionizadas | "inhalar y escupir" en bucle, con y sin salto | 20 ep. | Con Whispy a 2: 0–3 victorias de 20; con Whispy a 6: ninguna. La pelea no se gana con una receta simple |
+| **Más aprendizaje por frame** (solo `arena_hp2`) | tope 400, B = +1, `train_freq` 4 → **1** (4× actualizaciones), `epsilon_end` 0,05 → **0,1**, ε decae en 100k | 300k | **Primeras señales**: evals greedy en `arena_hp2` = 0, 20, 0, 20, **40**, 10 %; evaluación final 6,7 % (30 ep.); retorno de entrenamiento sube de −5,7 a −4,3. Ruidoso, ~200 fps |
+
+Lectura: con la configuración original el agente actualiza muy poco por frame
+(una actualización cada 4 pasos y la red objetivo cada 4000 pasos); en 250k
+frames son ~15 sincronizaciones. Aumentar la cantidad de actualizaciones y
+mantener algo más de exploración es lo primero que produjo victorias greedy.
+Falta aislar qué cambio importa (en curso: la misma prueba sin B, recompensa
+esparsa).
