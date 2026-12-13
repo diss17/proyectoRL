@@ -13,6 +13,11 @@
 #     en el intento 1 la política greedy se escondía sin morir ni ganar y cada
 #     episodio de eval llegaba al tope de 4000 pasos (una eval de 20 episodios
 #     tardó ~6 min, más que el entrenamiento). Ver docs/experimento_arena_only.md.
+#
+# NOTA (2026-12-13): desde la corrección A+C este config ya NO reproduce el
+# segundo avance: la etapa `arena` ahora tiene como meta bajar a Whispy a 4 de
+# vida y el timeout vale -5. Para reproducirlo tal cual, usar el commit ee8ebae.
+# La validación de la corrección está en configs/arena_ladder.yaml.
 defaults: base.yaml
 
 env:
@@ -36,5 +41,6 @@ train:
   eval_episodes: 10
   final_eval_episodes: 30
   checkpoint_every_frames: 50000
+  eval_stall_steps: null        # conserva el comportamiento del segundo avance
   eval_stage: "arena"
   run_name: "arena_only"

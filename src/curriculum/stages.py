@@ -25,21 +25,27 @@ class Goal:
 
     - ``reach``: llegar a la sala de la etapa `target`. Con ``defeat_boss``,
       además hay que derrotar al jefe que aparece en esa sala (mini-jefe).
-    - ``boss``:  derrotar al jefe final.
+    - ``boss``:  derrotar al jefe final. Con ``boss_hp_at_most = k > 0`` la meta
+      es bajarle la vida al jefe hasta ``k`` (sub-etapas de la arena).
     """
 
     kind: str
     target: str | None = None
     defeat_boss: bool = False
+    boss_hp_at_most: int = 0
 
     def __post_init__(self) -> None:
         if self.kind not in ("reach", "boss"):
             raise ValueError(f"Tipo de meta desconocido: {self.kind}")
         if self.kind == "reach" and not self.target:
             raise ValueError("La meta 'reach' requiere una etapa destino")
+        if self.boss_hp_at_most < 0 or (self.kind != "boss" and self.boss_hp_at_most):
+            raise ValueError("boss_hp_at_most solo aplica a metas 'boss' y debe ser >= 0")
 
     def describe(self, stage_names: dict[str, str] | None = None) -> str:
         if self.kind == "boss":
+            if self.boss_hp_at_most > 0:
+                return f"bajar al jefe a {self.boss_hp_at_most} de vida"
             return "derrotar al jefe"
         name = (stage_names or {}).get(self.target or "", self.target)
         if self.defeat_boss:
@@ -96,18 +102,41 @@ STAGES: dict[str, Stage] = {
         room_id=3,
         goal=Goal("reach", "arena"),
     ),
+    # Corrección A (2026-12-13, ver docs/registro_preparacion.md): la pelea contra
+    # Whispy (6 de vida) se divide en tres tramos, igual que el nivel se divide
+    # en salas. Cada tramo termina donde empieza el siguiente save state, así
+    # que la descomposición sigue siendo "llegar al inicio de la etapa
+    # siguiente" y forward/reverse solo difieren en el orden.
+    # Los save states hp4/hp2 se generaron jugando (tools/make_arena_substates.py),
+    # no escribiendo la RAM, para que el HUD sea coherente.
     "arena": Stage(
         id="arena",
         name="Arena de Whispy",
         save_file="phase0_whispy.state",
-        description="Combate, absorción y proyectiles contra Whispy Woods.",
+        description="Inicio de la pelea: Whispy Woods con 6 de vida.",
+        room_id=4,
+        goal=Goal("boss", boss_hp_at_most=4),
+    ),
+    "arena_hp4": Stage(
+        id="arena_hp4",
+        name="Whispy a 4 de vida",
+        save_file="phase0_whispy_hp4.state",
+        description="Mitad de la pelea: Whispy Woods con 4 de 6.",
+        room_id=4,
+        goal=Goal("boss", boss_hp_at_most=2),
+    ),
+    "arena_hp2": Stage(
+        id="arena_hp2",
+        name="Whispy a 2 de vida",
+        save_file="phase0_whispy_hp2.state",
+        description="Final de la pelea: Whispy Woods con 2 de 6.",
         room_id=4,
         goal=BOSS_GOAL,
     ),
 }
 
 # Orden natural del nivel, de inicio a meta.
-LEVEL_ORDER: tuple[str, ...] = ("spawn", "mid", "door", "arena")
+LEVEL_ORDER: tuple[str, ...] = ("spawn", "mid", "door", "arena", "arena_hp4", "arena_hp2")
 
 SEQUENCES: dict[str, tuple[str, ...]] = {
     "forward": LEVEL_ORDER,

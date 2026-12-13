@@ -186,11 +186,11 @@ class KirbyEnv(gym.Env):
             # episodio full-level (spawn -> jefe) es correcto que valga 0 hasta
             # que el agente llegue a la arena.
             starts_at_boss = get_stage(self.stage_id or "").goal.kind == "boss"
-            if starts_at_boss and boss_hp == 0:
+            if starts_at_boss and boss_hp <= goal.boss_hp_at_most:
                 raise ValueError(
-                    "`boss_hp` vale 0 al inicio del episodio en la arena: la "
-                    "dirección es probablemente incorrecta y el agente 'ganaría' "
-                    "en el paso 1."
+                    f"`boss_hp` vale {boss_hp} al inicio del episodio en la arena y la "
+                    f"meta es bajarlo a {goal.boss_hp_at_most}: la dirección o el save "
+                    "state son incorrectos y el agente 'ganaría' en el paso 1."
                 )
 
     def step(self, action: int) -> tuple[np.ndarray, float, bool, bool, dict[str, Any]]:
@@ -229,6 +229,19 @@ class KirbyEnv(gym.Env):
         if info.get("pos_x") is not None and info_prev.get("pos_x") is not None:
             x_progress = info["pos_x"] - info_prev["pos_x"]
 
+        # Golpes al jefe en este paso (solo bajadas dentro de la misma sala: al
+        # cambiar de sala o al reaparecer tras morir `boss_hp` salta).
+        boss_hits = 0
+        b_prev, b_now = info_prev.get("boss_hp"), info.get("boss_hp")
+        if (
+            b_prev is not None
+            and b_now is not None
+            and info_prev.get("room") == info.get("room")
+            and b_now < b_prev
+            and not died
+        ):
+            boss_hits = b_prev - b_now
+
         reward = compute_reward(
             self.reward_cfg,
             won=won,
@@ -236,9 +249,11 @@ class KirbyEnv(gym.Env):
             damaged=damaged and not died,
             x_progress=x_progress,
             truncated=truncated,
+            boss_hits=boss_hits,
         )
 
         info["damaged"] = damaged
+        info["boss_hits"] = boss_hits
         self.last_info = info
 
         obs = self._stack.push(self._frame())
@@ -323,7 +338,9 @@ class KirbyEnv(gym.Env):
         if in_arena and boss_hp is not None and boss_hp > 0:
             # El jefe ya apareció: a partir de aquí, llegar a 0 es victoria.
             self._boss_engaged = True
-        return bool(self._boss_engaged and boss_hp == 0)
+        return bool(
+            self._boss_engaged and boss_hp is not None and boss_hp <= goal.boss_hp_at_most
+        )
 
     def _ensure_emulator(self) -> None:
         if self._pyboy is not None:

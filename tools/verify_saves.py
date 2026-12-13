@@ -1,4 +1,4 @@
-"""Verifica los save states de las cuatro etapas.
+"""Verifica los save states de las etapas (4 del nivel + 2 sub-etapas de la arena).
 
 Para cada archivo:
   - lo carga dos veces en sesiones distintas y compara el hash de la pantalla,
@@ -27,7 +27,14 @@ STAGES: list[tuple[str, str, int]] = [
     ("mid", "phase2_mid.state", 2),
     ("door", "phase1_door.state", 3),
     ("arena", "phase0_whispy.state", 4),
+    # Sub-etapas de la arena (corrección A): misma sala, jefe con menos vida.
+    ("arena_hp4", "phase0_whispy_hp4.state", 4),
+    ("arena_hp2", "phase0_whispy_hp2.state", 4),
 ]
+# Vida esperada del jefe al cargar cada state.
+EXPECTED_BOSS = {"spawn": 0, "mid": 0, "door": 0, "arena": 6, "arena_hp4": 4, "arena_hp2": 2}
+# Etapas que deben estar en salas distintas entre sí (las del nivel).
+LEVEL_STAGES = ("spawn", "mid", "door", "arena")
 
 HP = 0xD086
 LIVES = 0xD089
@@ -80,7 +87,7 @@ def main() -> int:
         print(f"ERROR: no existe la ROM en {args.rom}")
         return 1
 
-    expected_rooms = [room for _, _, room in STAGES]
+    expected_rooms = [room for stage, _, room in STAGES if stage in LEVEL_STAGES]
     if len(set(expected_rooms)) != len(expected_rooms):
         print("ERROR: las salas esperadas de las etapas se repiten")
         return 1
@@ -130,14 +137,15 @@ def main() -> int:
 
         # 4) la sala leída debe ser la esperada y no repetirse entre etapas
         room_ok = data["sala"] == expected_room
-        if data["sala"] in seen_rooms:
-            room_ok = False
-            seen_rooms[data["sala"]] += f"={stage}"
-        else:
-            seen_rooms[data["sala"]] = stage
+        if stage in LEVEL_STAGES:
+            if data["sala"] in seen_rooms:
+                room_ok = False
+                seen_rooms[data["sala"]] += f"={stage}"
+            else:
+                seen_rooms[data["sala"]] = stage
 
         # 5) la arena debe tener al jefe con vida
-        boss_ok = data["jefe"] != 0 if stage == "arena" else data["jefe"] == 0
+        boss_ok = data["jefe"] == EXPECTED_BOSS[stage]
         ok = ok and deterministic and stable and room_ok and boss_ok
 
         print(

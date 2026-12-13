@@ -1,8 +1,13 @@
-# Dependencias del proyecto
-pyboy>=2.0
-gymnasium>=0.29
-numpy>=1.24
+# Dependencias del proyecto.
+# PyBoy fijado: los save states de saves/ se capturaron y verificaron con 2.9.0;
+# otra versión puede cambiar el formato interno y dejarlos ilegibles.
+pyboy==2.9.0
+gymnasium>=0.29,<2
+numpy>=1.24,<3
 torch>=2.0
 pyyaml>=6.0
 tensorboard>=2.13
 pytest>=7.0
+# Análisis y gráficos (tools/plot_run.py)
+matplotlib>=3.7
+pandas>=2.0

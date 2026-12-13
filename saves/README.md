@@ -21,6 +21,24 @@ arena`) y el **reverse** (`arena → door → mid → spawn`).
 | `phase2_mid.state` | ✅ verificado | 2 | Tramo exterior 2 |
 | `phase1_door.state` | ✅ verificado | 3 | Interior del árbol |
 | `phase0_whispy.state` | ✅ verificado | 4 | Arena; `boss_hp = 6` |
+| `phase0_whispy_hp4.state` | ✅ verificado | 4 | Sub-etapa `arena_hp4`; `boss_hp = 4`, Kirby hp 6 |
+| `phase0_whispy_hp2.state` | ✅ verificado | 4 | Sub-etapa `arena_hp2`; `boss_hp = 2`, Kirby hp 6 |
+
+> Valores de HP y vidas re-verificados el 2026-12-13: las cuatro etapas del nivel
+> empiezan con hp = 6 y 5 vidas.
+
+### Sub-etapas de la arena (corrección A)
+
+`phase0_whispy_hp4.state` y `phase0_whispy_hp2.state` dividen la pelea contra
+Whispy Woods en tramos (ver `docs/registro_preparacion.md`). No se capturan a
+mano ni escribiendo la RAM: se generan **jugando** desde `phase0_whispy.state`
+con una búsqueda aleatoria que golpea al jefe sin que Kirby pierda vida:
+
+```bash
+python tools/make_arena_substates.py --seed 2
+```
+
+Con `--seed 2` (PyBoy 2.9.0) Kirby llega con hp = 6 y 5 vidas a ambos puntos.
 
 Los cuatro cargan, son deterministas y estables 120 frames sin input. Ejecuta
 `python tools/verify_saves.py` para repetir la comprobación (sala esperada,
@@ -37,11 +55,11 @@ con interfaz de archivo**, no una ruta. El wrapper ya lo hace así.
 
 | Variable | Dirección | spawn | mid | door | arena |
 |---|---|---|---|---|---|
-| HP de Kirby | `0xD086` | 6 | 2 | 5 | 5 |
-| Vidas | `0xD089` | 5 | 4 | 2 | 2 |
+| HP de Kirby | `0xD086` | 6 | 6 | 6 | 6 |
+| Vidas | `0xD089` | 5 | 5 | 5 | 5 |
 | Sala | `0xD03E` | 0 | 2 | 3 | 4 |
 | Salud del jefe | `0xD093` | 0 | 0 | 0 | 6 |
-| Scroll real X | `0xD051` | 1 | 10 | 5 | 1 |
+| Scroll real X | `0xD051` | 1 | 2 | 3 | 1 |
 | Scroll real Y | `0xD052` | 1 | 1 | 1 | 17 |
 
 Green Greens usa las salas `0` (tramo 1), `2` (tramo 2, que empieza con

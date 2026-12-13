@@ -1,6 +1,7 @@
 __pycache__/
 *.py[cod]
 .venv/
+.venv
 venv/
 
 # ROM no versionada
@@ -22,3 +23,6 @@ results_smoke/
 # Guardados sueltos del emulador y respaldos de capturas
 roms/*.state
 saves/*.bak
+
+# Paquetes de resultados (scripts/pack_results.sh)
+results_*.tar.gz

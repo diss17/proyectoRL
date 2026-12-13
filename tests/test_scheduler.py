@@ -157,6 +157,7 @@ def test_invalid_replay_probability_raises() -> None:
 
 
 def test_sequences_come_from_the_same_stage_registry() -> None:
-    assert build_sequence(order="reverse") == REVERSE
-    assert build_sequence(order="forward") == FORWARD
+    full_forward = ["spawn", "mid", "door", "arena", "arena_hp4", "arena_hp2"]
+    assert build_sequence(order="forward") == full_forward
+    assert build_sequence(order="reverse") == list(reversed(full_forward))
     assert set(build_sequence("reverse")) == set(build_sequence("forward"))

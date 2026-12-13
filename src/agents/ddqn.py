@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -155,7 +156,11 @@ class DDQNAgent:
         }
         if extra:
             payload.update(extra)
-        torch.save(payload, path)
+        # Escritura atómica: si el proceso muere a mitad de guardar (corte de
+        # SSH, OOM, kill), `last.pt` sigue siendo el checkpoint anterior válido.
+        tmp = path.with_name(path.name + ".tmp")
+        torch.save(payload, tmp)
+        os.replace(tmp, path)
 
     def load(self, path: str | Path) -> dict[str, Any]:
         payload = torch.load(Path(path), map_location=self.device, weights_only=False)

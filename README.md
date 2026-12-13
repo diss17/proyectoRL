@@ -22,17 +22,28 @@ y derrotar a Whispy Woods.
 | Tabla comparativa (`src/compare.py`) | ✅ |
 | Wrapper Gymnasium con metas por etapa | 🟡 requiere ROM |
 | Mapa de RAM (`room_ids`, HP, coords) | ✅ verificado |
-| Save states de las 4 etapas | ✅ verificados |
+| Save states de las 4 etapas + 2 sub-etapas de la arena | ✅ verificados |
+| Corrección de la arena (A + C: sub-etapas y timeout = −5) | ✅ implementada |
+| Scripts para entrenar en servidor (SSH, tmux, reanudación) | ✅ ver [`docs/servidor.md`](docs/servidor.md) |
+| Las 9 corridas del experimento principal | ⏳ pendientes |
+
+Cambios y decisiones previos al entrenamiento: [`docs/registro_preparacion.md`](docs/registro_preparacion.md).
 
 ### Experimentos preliminares
 
 | Experimento | Resultado | Documento |
 |---|---|---|
 | Solo arena, 250k frames, semilla 0 | 0 % de victorias; la política aprende a esconderse. ~160 fps en CPU | [`docs/experimento_arena_only.md`](docs/experimento_arena_only.md) |
+| Validación A + C en la arena | ver §5 del registro | [`docs/registro_preparacion.md`](docs/registro_preparacion.md) |
 
 ---
 
 ## Instalación
+
+**Servidor Linux (para las corridas largas):** sigue [`docs/servidor.md`](docs/servidor.md)
+(`bash scripts/setup_server.sh` y luego `bash scripts/smoke_test.sh`).
+
+**Windows (desarrollo local):**
 
 ```powershell
 python -m venv .venv
@@ -43,8 +54,9 @@ pip install -r requirements.txt
 Además:
 
 1. ROM legal de *Kirby's Dream Land* en `roms/kirby.gb`.
-2. Los cuatro save states en `saves/` (ver [`saves/README.md`](saves/README.md)).
-   Generación asistida: `python tools/capture_saves.py`.
+2. Los seis save states en `saves/` (ya versionados; ver [`saves/README.md`](saves/README.md)).
+   Generación asistida: `python tools/capture_saves.py` (etapas del nivel) y
+   `python tools/make_arena_substates.py --seed 2` (sub-etapas de la arena).
 
 ---
 
@@ -53,8 +65,12 @@ Además:
 | Grupo | Secuencia | Presupuesto |
 |---|---|---|
 | `control` | nivel completo desde `spawn` | 2M frames |
-| `forward` | spawn → mid → door → arena + consolidación | 1.5M + 0.5M |
-| `reverse` | arena → door → mid → spawn + consolidación | 1.5M + 0.5M |
+| `forward` | spawn → mid → door → arena → arena_hp4 → arena_hp2 + consolidación | 1.5M + 0.5M |
+| `reverse` | arena_hp2 → arena_hp4 → arena → door → mid → spawn + consolidación | 1.5M + 0.5M |
+
+`arena`, `arena_hp4` y `arena_hp2` son tramos de la pelea contra Whispy Woods
+(empieza con 6, 4 y 2 de vida; la meta de cada uno es llegar al inicio del
+siguiente). Recompensa: +10 meta, −5 muerte, −5 timeout, −0.5 daño.
 
 Las tres configs comparten agente, recompensa y presupuesto; un test verifica que
 `forward.yaml` y `reverse.yaml` solo difieren en el orden.
@@ -64,7 +80,7 @@ Las tres configs comparten agente, recompensa y presupuesto; un test verifica qu
 ## Inicio rápido
 
 ```powershell
-# Verificar todo sin ROM ni emulador (63 tests)
+# Verificar todo sin ROM ni emulador (90 tests)
 pytest tests/ -v
 
 # Entrenar
@@ -135,6 +151,10 @@ proyectoRL/
   después de haber visto al jefe con vida: `boss_hp = 0` al inicio del nivel no
   cuenta como victoria.
 - Recompensa esparsa: el currículo sustituye al reward shaping invasivo.
+- Timeout penalizado igual que la muerte (−5) para que esconderse no sea óptimo;
+  sigue guardándose como no terminal en el buffer.
+- Las evaluaciones cortan un episodio tras 750 pasos sin progreso
+  (`train.eval_stall_steps`) para que no cuesten tanto como el entrenamiento.
 - `γ = 0.997` y buffer de 20k: decisiones tomadas para que la recompensa terminal
   sea visible y el buffer quepa en RAM.
 - Los checkpoints guardan agente **y** estado del scheduler.

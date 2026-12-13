@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import signal
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -16,13 +18,17 @@ from .utils import (
     EpisodeLogger,
     EvalLogger,
     EpsilonSchedule,
+    append_run_info,
+    collect_run_info,
     config_to_dict,
+    configure_threads,
     load_config,
     resolve_device,
     run_directory,
     save_config,
     save_json,
     set_seed,
+    truncate_csv,
 )
 
 SPAWN = "spawn"
@@ -46,8 +52,41 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--total-frames", type=int, default=None)
     parser.add_argument("--device", default=None)
-    parser.add_argument("--resume", type=Path, default=None)
+    parser.add_argument(
+        "--resume",
+        default=None,
+        help="ruta a un checkpoint, o 'auto' para seguir desde "
+        "<run>/checkpoints/last.pt si existe (y saltar la corrida si ya terminó)",
+    )
+    parser.add_argument(
+        "--threads", type=int, default=None, help="hilos de PyTorch en CPU (train.num_threads)"
+    )
+    parser.add_argument("--run-name", default=None, help="sobrescribe train.run_name")
+    parser.add_argument("--out-dir", default=None, help="sobrescribe train.out_dir")
+    parser.add_argument(
+        "--set",
+        action="append",
+        default=[],
+        metavar="CLAVE=VALOR",
+        help="sobrescribe una clave del config (p. ej. train.eval_episodes=2); "
+        "el valor se interpreta como YAML. Se puede repetir.",
+    )
     return parser.parse_args()
+
+
+def apply_overrides(cfg: dict[str, Any], overrides: list[str]) -> None:
+    """Aplica `seccion.clave=valor` sobre el config (valor en YAML)."""
+    import yaml
+
+    for item in overrides:
+        if "=" not in item:
+            raise ValueError(f"--set espera CLAVE=VALOR, no {item!r}")
+        key, raw = item.split("=", 1)
+        node = cfg
+        parts = key.strip().split(".")
+        for part in parts[:-1]:
+            node = node.setdefault(part, {})
+        node[parts[-1]] = yaml.safe_load(raw)
 
 
 # --------------------------------------------------------------------------- #
@@ -102,6 +141,22 @@ def main() -> None:
         cfg["train"]["device"] = args.device
     if args.total_frames is not None:
         _override_budget(cfg, args.total_frames)
+    if args.threads is not None:
+        cfg["train"]["num_threads"] = args.threads
+    if args.run_name is not None:
+        cfg["train"]["run_name"] = args.run_name
+    if args.out_dir is not None:
+        cfg["train"]["out_dir"] = args.out_dir
+    try:
+        apply_overrides(cfg, args.set)
+    except ValueError as exc:
+        raise SystemExit(f"\nERROR: {exc}") from None
+
+    # `kill` / cierre de la sesión (SIGTERM, SIGHUP) se tratan como Ctrl+C:
+    # el bloque `finally` de `run` guarda el checkpoint antes de salir.
+    for sig in (signal.SIGTERM, getattr(signal, "SIGHUP", None)):
+        if sig is not None:
+            signal.signal(sig, _raise_interrupt)
 
     try:
         run(cfg, resume=args.resume)
@@ -120,10 +175,23 @@ def _override_budget(cfg: dict[str, Any], total_frames: int) -> None:
         cfg["curriculum"]["consolidation_frames"] = total - cur_frames
 
 
-def run(cfg: dict[str, Any], resume: Path | None = None) -> None:
+def _raise_interrupt(signum: int, frame: Any) -> None:
+    raise KeyboardInterrupt(f"señal {signum}")
+
+
+def run(cfg: dict[str, Any], resume: Path | str | None = None) -> None:
+    configure_threads(cfg["train"].get("num_threads"))
     set_seed(int(cfg.get("seed", 0)))
     device = resolve_device(cfg["train"].get("device", "auto"))
     run_dir = run_directory(cfg)
+
+    if resume is not None and str(resume) == "auto":
+        if (run_dir / "final_eval.json").is_file():
+            print(f"{run_dir} ya terminó (existe final_eval.json): nada que hacer.")
+            return
+        last = run_dir / "checkpoints" / "last.pt"
+        resume = last if last.is_file() else None
+    resume = Path(resume) if resume is not None else None
 
     phases = build_phases(cfg)
     cfg["phases"] = [
@@ -162,6 +230,15 @@ def run(cfg: dict[str, Any], resume: Path | None = None) -> None:
             "Nota: el replay buffer no se guarda y se rellena desde cero."
         )
         env.total_frames = start_frames
+        # Lo registrado después del checkpoint se va a repetir: se borra.
+        dropped = truncate_csv(run_dir / "episodes.csv", "frame", start_frames)
+        dropped += truncate_csv(run_dir / "evals.csv", "frame_actual", start_frames)
+        if dropped:
+            print(f"Se descartaron {dropped} filas de log posteriores al checkpoint.")
+
+    info = collect_run_info(cfg, device)
+    info.update(resumed_from=str(resume) if resume else None, start_frames=start_frames)
+    append_run_info(info, run_dir / "run_info.json")
 
     train_cfg = cfg["train"]
     eval_every = int(train_cfg.get("eval_every_frames", 250_000))
@@ -187,6 +264,7 @@ def run(cfg: dict[str, Any], resume: Path | None = None) -> None:
     evals_log = EvalLogger(run_dir, append=resume is not None)
 
     completed = False
+    clock_frames, clock_time = env.total_frames, time.monotonic()
     try:
         cursor = 0
         for phase in phases:
@@ -288,10 +366,14 @@ def run(cfg: dict[str, Any], resume: Path | None = None) -> None:
                     rate = (
                         phase.scheduler.win_rate(stage) if phase.scheduler else float("nan")
                     )
+                    now = time.monotonic()
+                    fps = (env.total_frames - clock_frames) / max(now - clock_time, 1e-9)
+                    clock_frames, clock_time = env.total_frames, now
                     print(
                         f"ep {episode:<6} frame {env.total_frames:<8} {phase.name:<13} "
                         f"{stage:<6} ret {ep_return:8.2f} won {int(won)} "
-                        f"eps {epsilon:.3f} win {rate:.2%}"
+                        f"eps {epsilon:.3f} win {rate:.2%} fps {fps:5.0f}",
+                        flush=True,
                     )
 
                 # ------------------------------------------------------ #
@@ -306,17 +388,26 @@ def run(cfg: dict[str, Any], resume: Path | None = None) -> None:
                     print(
                         f"  [eval] frame {metrics['frame']}: "
                         f"win_rate {metrics['win_rate']:.2%} "
-                        f"retorno {metrics['return_mean']:.2f}"
+                        f"retorno {metrics['return_mean']:.2f} "
+                        f"cortados {metrics['stalled']}/{eval_episodes} "
+                        f"({metrics['wall_seconds']:.0f} s)",
+                        flush=True,
                     )
                     next_eval += eval_every
                     loop["next_eval"] = next_eval
+                    # Copia etiquetada de la política evaluada (curvas, retención).
+                    _save_checkpoint(
+                        agent, phases, cfg, run_dir, env, episode, loop, tag=True
+                    )
+                    clock_frames, clock_time = env.total_frames, time.monotonic()
 
                 if env.total_frames >= next_ckpt:
                     next_ckpt += ckpt_every
                     loop["next_ckpt"] = next_ckpt
                     _save_checkpoint(agent, phases, cfg, run_dir, env, episode, loop)
 
-            _save_checkpoint(agent, phases, cfg, run_dir, env, episode, loop)
+            # Fin de fase (p. ej. fin del currículo): también se etiqueta.
+            _save_checkpoint(agent, phases, cfg, run_dir, env, episode, loop, tag=True)
             if phase.scheduler is not None:
                 print(phase.scheduler.summary())
 
@@ -336,8 +427,8 @@ def run(cfg: dict[str, Any], resume: Path | None = None) -> None:
         )
         completed = True
 
-    except KeyboardInterrupt:
-        print("\nInterrumpido: guardando checkpoint final...")
+    except KeyboardInterrupt as exc:
+        print(f"\nInterrumpido ({exc or 'Ctrl+C'}): guardando checkpoint...", flush=True)
     finally:
         if env.total_frames > 0:
             _save_checkpoint(agent, phases, cfg, run_dir, env, episode, loop)
@@ -386,14 +477,31 @@ def _run_eval(
     if eval_env is None:
         eval_env = KirbyEnv(cfg["env"])
 
+    train_cfg = cfg["train"]
+    # Tope de pasos propio de la evaluación (por defecto, el del entorno).
+    eval_max_steps = train_cfg.get("eval_max_steps")
+    stall_steps = train_cfg.get("eval_stall_steps")
+    started = time.monotonic()
+
     stage = cfg["train"].get("eval_stage") or SPAWN
     # None = la meta local de la etapa (en arena: derrotar al jefe).
     goal = cfg["train"].get("eval_goal", BOSS_GOAL if stage == SPAWN else None)
     metrics = evaluate_policy(
-        agent, eval_env, stage=stage, goal=goal, episodes=episodes, seed=EVAL_SEED
+        agent,
+        eval_env,
+        stage=stage,
+        goal=goal,
+        episodes=episodes,
+        seed=EVAL_SEED,
+        max_steps=int(eval_max_steps) if eval_max_steps else None,
+        stall_steps=int(stall_steps) if stall_steps else None,
     )
     metrics.update(
-        frame=int(frame), frame_actual=int(frame_actual), episode=episode, phase=phase
+        frame=int(frame),
+        frame_actual=int(frame_actual),
+        episode=episode,
+        phase=phase,
+        wall_seconds=round(time.monotonic() - started, 1),
     )
     return eval_env, metrics
 
@@ -406,7 +514,13 @@ def _save_checkpoint(
     env: KirbyEnv,
     episode: int,
     loop: dict[str, Any] | None = None,
+    tag: bool = False,
 ) -> None:
+    """Guarda `last.pt` (para reanudar) y, con `tag`, una copia `frame_XXXXXXXXX.pt`.
+
+    Solo se etiquetan las políticas evaluadas y los finales de fase: guardar una
+    copia en cada checkpoint ocuparía ~25 MB cada vez.
+    """
     extra: dict[str, Any] = {
         "config": config_to_dict(cfg),
         "total_frames": env.total_frames,
@@ -420,11 +534,12 @@ def _save_checkpoint(
     path = run_dir / "checkpoints" / "last.pt"
     agent.save(path, extra=extra)
 
-    tagged = run_dir / "checkpoints" / f"frame_{env.total_frames:09d}.pt"
-    if not tagged.exists():
-        agent.save(tagged, extra=extra)
+    if tag:
+        tagged = run_dir / "checkpoints" / f"frame_{env.total_frames:09d}.pt"
+        if not tagged.exists():
+            agent.save(tagged, extra=extra)
 
-    print(f"  [checkpoint] {path} ({env.total_frames} frames)")
+    print(f"  [checkpoint] {path} ({env.total_frames} frames)", flush=True)
 
 
 if __name__ == "__main__":
