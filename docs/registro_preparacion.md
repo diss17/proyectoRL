@@ -133,6 +133,13 @@ Consecuencias que hay que declarar en el informe:
   currículo (antes 1,07M, ver D3). Se agregó una tolerancia numérica al filtro
   para que ε = 0,10000000000000003 (redondeo) cuente.
 
+### D5. Se mantiene la pelea contra Whispy (decidido por Tomás, 2026-12-13)
+
+Se evaluó quitar la pelea y dejar como meta "llegar a la arena" (3 etapas, sin
+shaping). Tomás decidió **mantener la pelea**: las 6 etapas y la meta
+full-level "derrotar a Whispy Woods" quedan como están, con B y más
+actualizaciones (D4).
+
 ## 3. Cambios de infraestructura (no cambian el diseño experimental)
 
 | # | Cambio | Archivo(s) | Motivo |
@@ -220,10 +227,9 @@ Efecto secundario positivo: las corridas son deterministas (las curvas de
 `arena_ladder_s0` y `arena_ladder_750k_s0` son idénticas hasta 250k) y el corte
 de evaluaciones funcionó (19 s por evaluación en vez de minutos).
 
-**Conclusión:** con la configuración actual, reverse quedaría atascado en su
-primera etapa (`arena_hp2`) y forward en las últimas. Lanzar las 9 corridas así
-probablemente daría 0 % en los tres grupos. Decisión pendiente con el equipo
-(ver el hilo del proyecto).
+**Conclusión:** con la configuración de entonces, reverse quedaría atascado en
+su primera etapa (`arena_hp2`) y forward en las últimas. Se siguió ajustando
+(§6) y se adoptó D4.
 
 ---
 
