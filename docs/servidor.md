@@ -1,7 +1,7 @@
 # Guía: entrenar en el servidor por SSH
 
-Pasos para lanzar las 9 corridas del experimento principal (control, forward y
-reverse × semillas 0, 1 y 2) en un servidor Linux remoto. Los cambios y
+Pasos para lanzar las 15 corridas del experimento principal (control, forward y
+reverse × semillas 0 a 4, 4M frames cada una) en un servidor Linux remoto. Los cambios y
 decisiones que llevaron a esta guía están en
 [`registro_preparacion.md`](registro_preparacion.md).
 
@@ -9,8 +9,8 @@ decisiones que llevaron a esta guía están en
 
 Ubuntu, 20 núcleos, 62 GB de RAM, GPU NVIDIA RTX 4080 (16 GB, driver 580 /
 CUDA 13.0), Python 3.10 del sistema (solo existe `python3`, no `python`). Los
-scripts detectan esto solos: usan la GPU (`device: auto`) y lanzan las 9
-corridas a la vez (20 núcleos / 2 por corrida, con tope 9; ~2 GB de RAM y
+scripts detectan esto solos: usan la GPU (`device: auto`) y lanzan 9
+corridas a la vez (las 6 restantes entran a medida que terminan las primeras) (20 núcleos / 2 por corrida, con tope 9; ~2 GB de RAM y
 ~0,5 GB de GPU cada una).
 
 ## 0. Qué hace cada script
@@ -95,16 +95,16 @@ paralelo  hilos    fps_por_corrida fps_total
 ```
 
 Elige el `N` con mejor `fps_total` sin que `fps_por_corrida` caiga demasiado.
-Con 9 corridas de 2M frames:
+Con 15 corridas de 4M frames (en el servidor: ~419 fps por corrida con 9 a la vez → 2 tandas, ~5–6 h):
 
 ```
-horas ≈ 9 × 2.000.000 / fps_total / 3600   (+ ~10 % por evaluaciones)
+horas ≈ 15 × 4.000.000 / fps_total / 3600   (+ ~10 % por evaluaciones)
 ```
 
 Cada corrida usa ~1,5 GB de RAM (el replay buffer): con N en paralelo se
 necesitan ~1,5 × N GB libres.
 
-## 4. Lanzar las 9 corridas
+## 4. Lanzar las 15 corridas
 
 ```bash
 bash scripts/launch_runs.sh --dry-run   # muestra el plan (en el servidor: 9 a la vez)

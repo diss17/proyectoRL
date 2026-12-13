@@ -46,5 +46,5 @@ else:
 PY
 done
 echo
-echo "Horas estimadas para 9 corridas de 2M frames con N en paralelo:"
-echo "  horas ≈ 9 × 2.000.000 / fps_total / 3600  (más ~10 % de evaluaciones)"
+echo "Horas estimadas para 15 corridas de 4M frames con N en paralelo:"
+echo "  horas ≈ 15 × 4.000.000 / fps_total / 3600  (más ~10 % de evaluaciones)"

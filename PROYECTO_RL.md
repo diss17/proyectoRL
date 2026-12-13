@@ -151,11 +151,12 @@ timeout, `-0.5` por daño. Idéntica en los tres grupos (hay un test que lo veri
 
 | Grupo | Secuencia | Presupuesto | Consolidación |
 |---|---|---|---|
-| **Control** | — (nivel completo desde `spawn`) | 2M frames | — |
-| **Forward** | spawn → mid → door → arena | 1.5M frames | 500k frames (`spawn → jefe`) |
-| **Reverse** | arena → door → mid → spawn | 1.5M frames | 500k frames (`spawn → jefe`) |
+| **Control** | — (nivel completo desde `spawn`) | 4M frames | — |
+| **Forward** | spawn → mid → door → arena → arena_hp4 → arena_hp2 | 3M frames | 1M frames (`spawn → jefe`) |
+| **Reverse** | arena_hp2 → arena_hp4 → arena → door → mid → spawn | 3M frames | 1M frames (`spawn → jefe`) |
 
-- **3 semillas** (0, 1, 2), las mismas en los tres grupos → comparación pareada.
+- **5 semillas** (0 a 4), las mismas en los tres grupos → comparación pareada.
+- Presupuesto ampliado de 2M a 4M frames el 2026-12-13 (ver `docs/registro_preparacion.md`, D6).
 - Misma arquitectura, hiperparámetros y recompensa (verificado por test).
 - Evaluaciones **full-level desde `spawn`** cada 250k frames, 10 episodios, en los
   tres grupos: la curva es comparable porque no depende de la etapa actual.
@@ -177,8 +178,8 @@ para dejar de mejorar *una vez competente*. Un umbral absoluto en P2 lo haría
 redundante con P1. La puerta `S_final ≥ 80 %` evita que un agente que converge a
 un desempeño bajo gane la métrica por ser malo.
 
-**Censura:** las corridas que no alcanzan el criterio se reportan como `> 2M`, no
-se excluyen. Con 3 semillas se reporta mediana y rango, nunca media de las que
+**Censura:** las corridas que no alcanzan el criterio se reportan como `> 4M`, no
+se excluyen. Con 5 semillas se reporta mediana y rango, nunca media de las que
 " sí convergieron".
 
 ### 7.2 Secundarias
@@ -291,7 +292,7 @@ proyectoRL/
 |---|---|---|---|
 | **1. Setup y captura** | 1–2 | Reproducir ModusMorris; identificar RAM (HP, X/Y, sala, HP del jefe); generar y validar 4 save states | Equipo |
 | **2. Implementación** | 3–4 | Wrapper Gymnasium, metas por etapa, scheduler por secuencia, fases y consolidación | Daniel Soto |
-| **3. Experimentos** | 5–6 | 3 grupos × 3 semillas; ajuste de γ y ε; monitoreo de curvas | Franco Ponce |
+| **3. Experimentos** | 5–6 | 3 grupos × 5 semillas; ajuste de γ y ε; monitoreo de curvas | Franco Ponce |
 | **4. Análisis y entrega** | 7–8 | P1/P2, curvas, retención, informe y demo | Tomás Cárdenas |
 
 **Dependencias:** los save states y el ID de sala bloquean todo lo demás; la
@@ -315,7 +316,7 @@ paralelo. Medir en el servidor con `bash scripts/smoke_test.sh` antes de lanzar
 | La consolidación borra las diferencias | Medio | Reportar también el estado al terminar el currículo, no solo el final |
 | Forward es más difícil al inicio | Medio | Es la hipótesis, no un bug; declararlo |
 | 20 % de episodios ≠ 20 % de frames | Medio | Registrar y reportar frames por etapa |
-| Presupuesto insuficiente para 9 corridas | Alto | `smoke_test.sh` mide fps; corridas en paralelo; cola ordenada por semilla |
+| Presupuesto insuficiente para las corridas | Alto | `smoke_test.sh` mide fps; corridas en paralelo; cola ordenada por semilla |
 | La arena no se gana por azar (0 % en 250k frames) | Alto | Sub-etapas de la arena + timeout = −5 (corrección A + C) |
 | Regla ε ≤ 0,1 con 6 etapas: ≥ 1,07M frames antes de la última etapa | Alto | Abierto: ver D3 en `docs/registro_preparacion.md` |
 | Corte de la sesión SSH o reinicio del servidor | Medio | tmux, checkpoint cada 100k, `--resume auto` |
@@ -344,7 +345,8 @@ paralelo. Medir en el servidor con `bash scripts/smoke_test.sh` antes de lanzar
 **Fase 3**
 - [x] 3 configs verificadas (solo cambia el orden)
 - [ ] Smoke test en el servidor (`scripts/smoke_test.sh`) y elección de corridas en paralelo
-- [ ] 3 semillas por grupo ejecutadas
+- [x] Smoke test en el servidor OK (9 en paralelo: ~419 fps por corrida)
+- [ ] 5 semillas por grupo ejecutadas
 - [ ] γ y ε ajustados y documentados
 
 **Fase 4**

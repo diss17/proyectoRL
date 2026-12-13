@@ -98,8 +98,10 @@ curriculum:
   enabled: false
   order: "reverse"              # forward | reverse (o `sequence` explícita)
   sequence: null                # p. ej. ["arena", "door", "mid", "spawn"]
-  frames: 1500000               # presupuesto del currículo
-  consolidation_frames: 500000  # fase final común: spawn -> jefe
+  # Presupuesto 2M -> 4M (2026-12-13, decidido por Tomás): en el servidor cuesta
+  # ~2,7 h por corrida y deja margen al filtro de ε (>= 1,25M frames).
+  frames: 3000000               # presupuesto del currículo
+  consolidation_frames: 1000000 # fase final común: spawn -> jefe
   window: 50                    # ventana deslizante de episodios
   threshold: 0.85               # win rate requerido para avanzar
   min_episodes_per_stage: 50    # ventana completa antes de poder avanzar
@@ -108,7 +110,7 @@ curriculum:
   fixed_frames_per_stage: null  # ablación: duración fija por etapa (frames de emulador)
 
 train:
-  total_frames: 2000000
+  total_frames: 4000000
   eval_every_frames: 250000
   eval_episodes: 10             # eval full-level (spawn -> jefe)
   final_eval_episodes: 100      # S_final para la métrica P2

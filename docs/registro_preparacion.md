@@ -140,6 +140,25 @@ shaping). Tomás decidió **mantener la pelea**: las 6 etapas y la meta
 full-level "derrotar a Whispy Woods" quedan como están, con B y más
 actualizaciones (D4).
 
+### D6. Presupuesto 4M frames × 5 semillas (decidido por Tomás, 2026-12-13)
+
+Con el servidor (§7) entrenar dejó de ser caro, así que se amplió el diseño,
+igual para los 3 grupos:
+
+| | Antes | Ahora |
+|---|---|---|
+| `train.total_frames` | 2M | **4M** |
+| Currículo + consolidación (forward/reverse) | 1,5M + 0,5M | **3M + 1M** |
+| Semillas | 0, 1, 2 | **0, 1, 2, 3, 4** (15 corridas) |
+
+- El schedule de ε no cambia (500k y 150k): el filtro ε ≤ 0,1 ahora ocupa al
+  menos 1,25M de 3M frames de currículo, en vez de 1,25M de 1,5M.
+- Evaluaciones cada 250k → 16 puntos por curva. Censura: `> 4M`.
+- Costo estimado: 9 corridas a la vez a ~419 fps → ~2,7 h la primera tanda
+  (semillas 0–2) y algo menos la segunda (semillas 3–4, 6 corridas más
+  rápidas): **~5–6 h en total**. La cola va por semilla, así que si hay que
+  cortar antes, las semillas terminadas forman comparaciones completas.
+
 ## 3. Cambios de infraestructura (no cambian el diseño experimental)
 
 | # | Cambio | Archivo(s) | Motivo |

@@ -13,7 +13,7 @@ y derrotar a Whispy Woods.
 
 | Componente | Estado |
 |---|---|
-| Diseño experimental (3 grupos × 3 semillas) | ✅ |
+| Diseño experimental (3 grupos × 5 semillas, 4M frames) | ✅ |
 | Etapas por ID + secuencias forward/reverse | ✅ |
 | Scheduler por secuencia (85 %, ventana 50, ε ≤ 0.1) | ✅ |
 | Muestreo mixto anti-olvido (20 %) | ✅ |
@@ -25,7 +25,7 @@ y derrotar a Whispy Woods.
 | Save states de las 4 etapas + 2 sub-etapas de la arena | ✅ verificados |
 | Corrección de la arena (A + C: sub-etapas y timeout = −5) | ✅ implementada |
 | Scripts para entrenar en servidor (SSH, tmux, reanudación) | ✅ ver [`docs/servidor.md`](docs/servidor.md) |
-| Las 9 corridas del experimento principal | ⏳ pendientes |
+| Las 15 corridas del experimento principal | ⏳ pendientes |
 
 Cambios y decisiones previos al entrenamiento: [`docs/registro_preparacion.md`](docs/registro_preparacion.md).
 
@@ -64,9 +64,9 @@ Además:
 
 | Grupo | Secuencia | Presupuesto |
 |---|---|---|
-| `control` | nivel completo desde `spawn` | 2M frames |
-| `forward` | spawn → mid → door → arena → arena_hp4 → arena_hp2 + consolidación | 1.5M + 0.5M |
-| `reverse` | arena_hp2 → arena_hp4 → arena → door → mid → spawn + consolidación | 1.5M + 0.5M |
+| `control` | nivel completo desde `spawn` | 4M frames |
+| `forward` | spawn → mid → door → arena → arena_hp4 → arena_hp2 + consolidación | 3M + 1M |
+| `reverse` | arena_hp2 → arena_hp4 → arena → door → mid → spawn + consolidación | 3M + 1M |
 
 `arena`, `arena_hp4` y `arena_hp2` son tramos de la pelea contra Whispy Woods
 (empieza con 6, 4 y 2 de vida; la meta de cada uno es llegar al inicio del
@@ -108,7 +108,7 @@ python -m src.compare --results results --out results/comparison.md
   mantiene ≥ 90 % de `S_final`; solo si `S_final ≥ 80 %`.
 - **Secundarias:** éxito final (100 eps), AUC de la curva, retención simétrica.
 
-Las corridas que no alcanzan el criterio se reportan como censuradas (`> 2M`),
+Las corridas que no alcanzan el criterio se reportan como censuradas (`> 4M`),
 no se excluyen.
 
 ---

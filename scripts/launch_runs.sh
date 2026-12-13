@@ -7,7 +7,7 @@
 # Por eso, ante cualquier problema, basta con volver a ejecutar este script.
 #
 # Uso (desde la raíz del repo):
-#   bash scripts/launch_runs.sh                       # 9 corridas; paralelo automático
+#   bash scripts/launch_runs.sh                       # 15 corridas (3 grupos x 5 semillas); paralelo automático
 #                                                     # (las 9 a la vez si hay GPU y >= 18 núcleos)
 #   bash scripts/launch_runs.sh --parallel 2
 #   bash scripts/launch_runs.sh --groups "reverse" --seeds "0"
@@ -23,7 +23,7 @@ cd "$(dirname "$0")/.."
 
 PARALLEL=auto
 GROUPS_LIST="control forward reverse"
-SEEDS="0 1 2"
+SEEDS="0 1 2 3 4"   # 5 semillas (2026-12-13)
 SESSION=kirby
 THREADS=""
 DEVICE=""

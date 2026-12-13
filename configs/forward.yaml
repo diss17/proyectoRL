@@ -5,8 +5,8 @@ defaults: base.yaml
 curriculum:
   enabled: true
   order: "forward"
-  frames: 1500000
-  consolidation_frames: 500000
+  frames: 3000000               # 1.5M -> 3M (2026-12-13)
+  consolidation_frames: 1000000 # 0.5M -> 1M
   window: 50
   threshold: 0.85
   epsilon_gate: 0.10

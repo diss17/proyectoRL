@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verificación corta antes de las 9 corridas largas (~10-20 min en CPU).
+# Verificación corta antes de las corridas largas (~10-20 min en CPU).
 #
 #   1. Una corrida mínima de cada grupo (control, forward, reverse) de punta a punta,
 #      con evaluaciones y evaluación final.
