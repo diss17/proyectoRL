@@ -217,5 +217,17 @@ Lectura: con la configuración original el agente actualiza muy poco por frame
 (una actualización cada 4 pasos y la red objetivo cada 4000 pasos); en 250k
 frames son ~15 sincronizaciones. Aumentar la cantidad de actualizaciones y
 mantener algo más de exploración es lo primero que produjo victorias greedy.
-Falta aislar qué cambio importa (en curso: la misma prueba sin B, recompensa
-esparsa).
+| Más aprendizaje por frame **sin B** (recompensa esparsa) | igual que la anterior, `boss_hit = 0` | 300k | 0 % en todas las evals y en la final (30 ep.); 8 victorias / 346, al nivel del azar |
+
+Lectura: con la configuración original el agente actualiza muy poco por frame
+(una actualización cada 4 pasos y la red objetivo cada 4000 pasos); en 250k
+frames son ~15 sincronizaciones. **La única combinación que produjo victorias
+greedy fue más actualizaciones + ε mínimo 0,1 + B (+1 por golpe al jefe).**
+Sin B, la misma configuración se queda en 0 %. Ninguna de las dos cosas basta
+por separado (B sin más actualizaciones también dio 0 %, §5).
+
+Pendiente de decisión del equipo: adoptar B rompe el principio de "recompensa
+esparsa" del diseño (sería idéntico en los 3 grupos, así que la comparación
+forward vs. reverse sigue siendo justa, pero debe declararse en el informe).
+`train_freq = 1` duplica aproximadamente el tiempo de cómputo. No se probó
+con el tope de 1500/4000 pasos (solo con 400).
