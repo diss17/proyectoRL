@@ -386,3 +386,26 @@ Nueve configuraciones cortas (`configs/probe_*.yaml`, 1M frames, semilla 0,
 | `probe_reverse_nocells` | reverse con umbral 50 % y tope, sin `new_cell` |
 
 En todas, ε decae en 250k (no 500k) para ver aprendizaje dentro de 1M.
+
+### Resultado de la ronda de pruebas (terminó ~15:05 hora de Chile)
+
+| Hallazgo | Evidencia |
+|---|---|
+| El tope `max_frames_per_stage` funciona | forward y reverse recorrieron todas sus etapas |
+| `mid` se puede aprender | `probe_mid_cells`: 18 % de victorias |
+| La arena completa se aprende algo desde reverse | etapa `arena` 20 %; sub-etapas `arena_hp4`/`arena_hp2` 5–12 % |
+| `spawn` no se aprende | 0 victorias en las tres variantes (`new_cell`, `progress`, tope corto) |
+| `door` no se aprende | 0 victorias; retorno medio +3,77 (explora, pero termina por timeout) |
+| Las evaluaciones greedy no sirven todavía | 0 % y cortadas por falta de progreso en todas |
+
+Conclusión: el cuello de botella son `spawn` y `door`, que son demasiado largas
+para descubrir la meta por azar. Propuesta pendiente de decisión de Tomás:
+dividirlas en etapas más cortas con save states intermedios generados
+automáticamente (estilo Go-Explore), igual para forward y reverse, y evaluar
+también con ε = 0,05.
+
+Ideas de la rama `avance-3` (Daniel), a considerar en la próxima ronda, sin
+aplicar aún:
+
+- Timeout terminal con costo de −0,01 por paso.
+- Etapa `arena_hp1` (una política aleatoria gana ~22 % ahí).
