@@ -490,3 +490,32 @@ y correr directamente el experimento con etapas cortas, `configs/fine_*.yaml`:
 oficial greedy y 50 episodios en la evaluación final. Un checkpoint se puede
 re-evaluar con ε = 0,05 como diagnóstico:
 `python -m src.evaluate --checkpoint <ruta> --epsilon 0.05`.
+
+### Resultado (terminó ~19:00 hora de Chile)
+
+**Nivel completo:** 0 victorias en los 9 runs, tanto en entrenamiento
+(consolidación/control) como en todas las evaluaciones y en la final (50
+episodios). Los retornos de evaluación quedan entre 0 y 2: el agente casi no
+avanza desde el inicio del nivel.
+
+**Por etapa** (mejor tasa en 50 episodios seguidos con ε ≤ 0,1; promedio de 3
+semillas; "–" = la etapa no recibió episodios con ε ≤ 0,1):
+
+| Etapa | Forward | Reverse |
+|---|---|---|
+| spawn_s / spawn_b / spawn_c | 0 % / 1 % / 4 % | – / – / 0 % |
+| poppy / poppy_hp2 / poppy_hp1 | 34 % / 48 % / 56 % | 28 % / 17 % / 18 % |
+| mid_s / mid_b / mid_c | 0 % / 10 % / 34 % | 9 % / 7 % / 7 % |
+| door_s / door_b / door_c | 0 % / 1 % / 3 % | 8 % / 1 % / 1 % |
+| arena_f | 5 % | 5 % |
+| arena_hp4_f / arena_hp2_f / arena_hp1 | – / – / – | 13 % / 36 % / 18 % |
+
+- Ninguno de los dos currículos completó sus 16 etapas con ε bajo: forward no
+  llegó a entrenar las tres últimas de Whispy y reverse las dos primeras de
+  spawn. Casi todas las etapas avanzaron por tope de frames, no por umbral.
+- Lo que se aprende son los combates (Poppy, final de Whispy) y `mid_c`. La
+  navegación (spawn, árbol) queda entre 0 y 8 %.
+- En las etapas que ambos entrenaron, forward supera a reverse en las de
+  Poppy y en `mid_c`; reverse supera a forward en `mid_s` y `door_s`. Con 3
+  semillas y 100k frames por etapa estas diferencias son indicativas, no
+  concluyentes.
