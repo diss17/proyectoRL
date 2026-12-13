@@ -11,7 +11,7 @@ states de ``saves/``:
 ===============  ========  =========================================
 Variable         Address   Valores observados (spawn/mid/door/arena)
 ===============  ========  =========================================
-``hp``           0xD086    6 / 2 / 5 / 5
+``hp``           0xD086    6 / 6 / 6 / 6
 ``boss_hp``      0xD093    0 / 0 / 0 / 6
 ``room``         0xD03E    0 / 2 / 3 / 4
 ``lives``        0xD089    vidas restantes (detecta muertes por pozo)

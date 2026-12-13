@@ -95,7 +95,9 @@ class CurriculumScheduler:
 
         self.stage_episodes[stage] += 1
 
-        if epsilon is not None and epsilon > self.epsilon_gate:
+        # Tolerancia: con epsilon_end == epsilon_gate el schedule lineal puede
+        # terminar en 0.10000000000000003 por redondeo y nunca pasar el filtro.
+        if epsilon is not None and epsilon > self.epsilon_gate + 1e-9:
             self.stage_ignored[stage] += 1
             return False
 

@@ -1,5 +1,5 @@
 # Grupo Control: DDQN estándar entrenado de inicio a fin desde X = 0.
-# Línea base original (ModusMorris) sin currículo. 2M frames full-level.
+# Línea base original (ModusMorris) sin currículo. 4M frames full-level.
 defaults: base.yaml
 
 curriculum:

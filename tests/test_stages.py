@@ -16,14 +16,14 @@ from src.curriculum.stages import (
 
 
 def test_level_order_is_spawn_to_boss() -> None:
-    assert LEVEL_ORDER == ("spawn", "mid", "door", "arena")
+    assert LEVEL_ORDER == ("spawn", "mid", "door", "arena", "arena_hp4", "arena_hp2")
 
 
 def test_reverse_is_the_mirror_of_forward() -> None:
     forward = build_sequence("forward")
     reverse = build_sequence("reverse")
     assert reverse == list(reversed(forward))
-    assert reverse[0] == "arena"
+    assert reverse[0] == "arena_hp2"
     assert reverse[-1] == "spawn"
 
 
@@ -32,7 +32,12 @@ def test_goal_chain_advances_toward_the_boss() -> None:
     assert get_stage("spawn").goal.target == "mid"
     assert get_stage("mid").goal.target == "door"
     assert get_stage("door").goal.target == "arena"
-    assert get_stage("arena").goal == BOSS_GOAL
+    # Sub-etapas de la arena (corrección A): cada tramo termina donde empieza
+    # el save state siguiente; solo la última exige derrotar al jefe.
+    assert get_stage("arena").goal.kind == "boss"
+    assert get_stage("arena").goal.boss_hp_at_most == 4
+    assert get_stage("arena_hp4").goal.boss_hp_at_most == 2
+    assert get_stage("arena_hp2").goal == BOSS_GOAL
 
 
 def test_each_stage_has_a_save_file() -> None:

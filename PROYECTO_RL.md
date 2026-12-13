@@ -75,13 +75,22 @@ local por etapa**. Solo cambia el orden.
 | `spawn` | `phase3_spawn.state` | Sala 0 + inicio de sala 2 | llegar a `mid` y derrotar a Poppy Bros. Sr. |
 | `mid` | `phase2_mid.state` | Sala 2: tramo exterior 2 | llegar a `door` |
 | `door` | `phase1_door.state` | Sala 3: subida vertical del árbol, desde la entrada (abajo) | entrar a `arena` |
-| `arena` | `phase0_whispy.state` | Sala 4: combate contra Whispy | derrotar al jefe |
+| `arena` | `phase0_whispy.state` | Sala 4: Whispy con 6 de vida | bajarlo a 4 |
+| `arena_hp4` | `phase0_whispy_hp4.state` | Sala 4: Whispy con 4 de vida | bajarlo a 2 |
+| `arena_hp2` | `phase0_whispy_hp2.state` | Sala 4: Whispy con 2 de vida | derrotar al jefe |
+
+> **Sub-etapas de la arena (corrección A, 2026-12-13).** El experimento
+> preliminar mostró que la pelea completa no se gana por azar (nunca más de 2 de
+> 6 golpes), así que reverse habría empezado atascado. La pelea se divide en
+> tres tramos, igual que el nivel en salas. Los save states se generaron jugando
+> (`tools/make_arena_substates.py`), con Kirby a vida llena. Detalle en
+> [`docs/registro_preparacion.md`](docs/registro_preparacion.md).
 
 ### Secuencias
 
 ```
-forward  = [spawn, mid, door, arena]     # del inicio hacia la meta
-reverse  = [arena, door, mid, spawn]     # de la meta hacia el inicio
+forward  = [spawn, mid, door, arena, arena_hp4, arena_hp2]   # del inicio hacia la meta
+reverse  = [arena_hp2, arena_hp4, arena, door, mid, spawn]   # de la meta hacia el inicio
 ```
 
 ### Fundamento
@@ -133,8 +142,8 @@ comparación final mediría la última etapa de cada currículo y no la tarea ob
 
 ### 5.4 Recompensa
 
-Esparsa y sin shaping: `+10` por cumplir la meta, `-5` por muerte, `-0.5` por
-daño. Idéntica en los tres grupos (hay un test que lo verifica).
+Esparsa y sin shaping: `+10` por cumplir la meta, `-5` por muerte, `-5` por
+timeout, `-0.5` por daño. Idéntica en los tres grupos (hay un test que lo verifica).
 
 ---
 
@@ -142,11 +151,12 @@ daño. Idéntica en los tres grupos (hay un test que lo verifica).
 
 | Grupo | Secuencia | Presupuesto | Consolidación |
 |---|---|---|---|
-| **Control** | — (nivel completo desde `spawn`) | 2M frames | — |
-| **Forward** | spawn → mid → door → arena | 1.5M frames | 500k frames (`spawn → jefe`) |
-| **Reverse** | arena → door → mid → spawn | 1.5M frames | 500k frames (`spawn → jefe`) |
+| **Control** | — (nivel completo desde `spawn`) | 4M frames | — |
+| **Forward** | spawn → mid → door → arena → arena_hp4 → arena_hp2 | 3M frames | 1M frames (`spawn → jefe`) |
+| **Reverse** | arena_hp2 → arena_hp4 → arena → door → mid → spawn | 3M frames | 1M frames (`spawn → jefe`) |
 
-- **3 semillas** (0, 1, 2), las mismas en los tres grupos → comparación pareada.
+- **5 semillas** (0 a 4), las mismas en los tres grupos → comparación pareada.
+- Presupuesto ampliado de 2M a 4M frames el 2026-12-13 (ver `docs/registro_preparacion.md`, D6).
 - Misma arquitectura, hiperparámetros y recompensa (verificado por test).
 - Evaluaciones **full-level desde `spawn`** cada 250k frames, 10 episodios, en los
   tres grupos: la curva es comparable porque no depende de la etapa actual.
@@ -168,8 +178,8 @@ para dejar de mejorar *una vez competente*. Un umbral absoluto en P2 lo haría
 redundante con P1. La puerta `S_final ≥ 80 %` evita que un agente que converge a
 un desempeño bajo gane la métrica por ser malo.
 
-**Censura:** las corridas que no alcanzan el criterio se reportan como `> 2M`, no
-se excluyen. Con 3 semillas se reporta mediana y rango, nunca media de las que
+**Censura:** las corridas que no alcanzan el criterio se reportan como `> 4M`, no
+se excluyen. Con 5 semillas se reporta mediana y rango, nunca media de las que
 " sí convergieron".
 
 ### 7.2 Secundarias
@@ -282,14 +292,17 @@ proyectoRL/
 |---|---|---|---|
 | **1. Setup y captura** | 1–2 | Reproducir ModusMorris; identificar RAM (HP, X/Y, sala, HP del jefe); generar y validar 4 save states | Equipo |
 | **2. Implementación** | 3–4 | Wrapper Gymnasium, metas por etapa, scheduler por secuencia, fases y consolidación | Daniel Soto |
-| **3. Experimentos** | 5–6 | 3 grupos × 3 semillas; ajuste de γ y ε; monitoreo de curvas | Franco Ponce |
+| **3. Experimentos** | 5–6 | 3 grupos × 5 semillas; ajuste de γ y ε; monitoreo de curvas | Franco Ponce |
 | **4. Análisis y entrega** | 7–8 | P1/P2, curvas, retención, informe y demo | Tomás Cárdenas |
 
 **Dependencias:** los save states y el ID de sala bloquean todo lo demás; la
 evaluación full-level debe existir antes de lanzar las corridas.
 
-**Cómputo estimado:** 9 corridas × 2M frames ≈ 17–25 h a ~300 fps. Lanzar una
-semilla de humo antes de las 9.
+**Cómputo estimado:** ~160 fps entrenando en el Ryzen 5 3400G (CPU) → ~3,5 h por
+corrida de 2M frames y ~32 h para las 9 en serie. En una máquina de 4 núcleos en
+la nube se midieron ~600 fps con una corrida y ~420 fps por corrida con dos en
+paralelo. Medir en el servidor con `bash scripts/smoke_test.sh` antes de lanzar
+(ver [`docs/servidor.md`](docs/servidor.md)).
 
 ---
 
@@ -303,32 +316,41 @@ semilla de humo antes de las 9.
 | La consolidación borra las diferencias | Medio | Reportar también el estado al terminar el currículo, no solo el final |
 | Forward es más difícil al inicio | Medio | Es la hipótesis, no un bug; declararlo |
 | 20 % de episodios ≠ 20 % de frames | Medio | Registrar y reportar frames por etapa |
-| Presupuesto insuficiente para 9 corridas | Alto | Humo con 1 semilla y `--total-frames` reducido |
+| Presupuesto insuficiente para las corridas | Alto | `smoke_test.sh` mide fps; corridas en paralelo; cola ordenada por semilla |
+| La arena no se gana por azar (0 % en 250k frames) | Alto | Sub-etapas de la arena + timeout = −5 (corrección A + C) |
+| Regla ε ≤ 0,1 con 6 etapas: ≥ 1,07M frames antes de la última etapa | Alto | Abierto: ver D3 en `docs/registro_preparacion.md` |
+| Corte de la sesión SSH o reinicio del servidor | Medio | tmux, checkpoint cada 100k, `--resume auto` |
 
 ---
 
 ## 11. Checklist
 
+> Actualizado el 2026-12-13.
+
 **Fase 1**
-- [ ] Repo base clonado y ejecutando
-- [ ] Direcciones de RAM documentadas en `src/env/ram.py`
+- [x] Direcciones de RAM documentadas en `src/env/ram.py`
 - [x] `room_ids` reales en `configs/base.yaml` (0/2/3/4 vía `wCurStageScreen`)
-- [ ] 4 save states validados y deterministas
-- [ ] Carga de cada state verifica la meta al iniciar
+- [x] 4 save states validados y deterministas (`tools/verify_saves.py`)
+- [x] 2 save states extra de la arena (Whispy a 4 y 2 de vida), validados
+- [x] Carga de cada state verifica la meta al iniciar
 
 **Fase 2**
-- [ ] `KirbyEnv` con metas `reach`/`boss`
-- [ ] `CurriculumScheduler` con secuencia y filtro ε
-- [ ] Fases y consolidación integradas
-- [ ] Checkpoint con agente + scheduler
+- [x] `KirbyEnv` con metas `reach`/`boss` (y `boss` con vida objetivo)
+- [x] `CurriculumScheduler` con secuencia y filtro ε
+- [x] Fases y consolidación integradas
+- [x] Checkpoint con agente + scheduler (+ reanudación automática)
+- [x] Experimento preliminar en la arena y corrección A + C
+- [x] Scripts para entrenar en el servidor y smoke test
 
 **Fase 3**
-- [ ] 3 configs verificadas (solo cambia el orden)
-- [ ] 3 semillas por grupo ejecutadas
+- [x] 3 configs verificadas (solo cambia el orden)
+- [ ] Smoke test en el servidor (`scripts/smoke_test.sh`) y elección de corridas en paralelo
+- [x] Smoke test en el servidor OK (9 en paralelo: ~419 fps por corrida)
+- [ ] 5 semillas por grupo ejecutadas
 - [ ] γ y ε ajustados y documentados
 
 **Fase 4**
-- [ ] `python -m src.compare` genera la tabla P1/P2
+- [x] `python -m src.compare` genera la tabla P1/P2 (probado con datos sintéticos)
 - [ ] Curvas por grupo con banda de desviación
 - [ ] Retención simétrica calculada
 - [ ] Informe y demo

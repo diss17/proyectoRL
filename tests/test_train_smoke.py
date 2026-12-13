@@ -153,7 +153,7 @@ def test_training_loop_runs_end_to_end(tiny_config, monkeypatch):
         episodes = list(csv.DictReader(fh))
     assert episodes
     assert {row["phase"] for row in episodes} == {"curriculum", "consolidation"}
-    assert {row["stage"] for row in episodes} >= {"arena", "spawn"}
+    assert {row["stage"] for row in episodes} >= {"arena_hp2", "spawn"}
 
     with (run_dir / "evals.csv").open(encoding="utf-8") as fh:
         evals = list(csv.DictReader(fh))

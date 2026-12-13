@@ -53,6 +53,8 @@ env:
     mid: 2
     door: 3
     arena: 4
+    arena_hp4: 4                # sub-etapas de la arena (corrección A)
+    arena_hp2: 4
 
   # Recompensa esparsa: el currículo reemplaza al reward shaping
   reward:
@@ -60,23 +62,34 @@ env:
     death: -5.0
     damage: -0.5
     progress: 0.0               # 0 = sin shaping; no modificar entre grupos
-    timeout: 0.0
+    # Corrección C (2026-12-13): 0.0 -> -5.0. Con timeout = 0 y muerte = -5,
+    # esconderse hasta el timeout era el óptimo local (docs/experimento_arena_only.md).
+    timeout: -5.0
+    # Opción B (2026-12-13, decidido por Tomás): +1 por cada punto de vida que
+    # pierde el jefe (Whispy y también Poppy Bros. Sr., que usa la misma dirección).
+    # Idéntico en los 3 grupos. Rompe la recompensa estrictamente esparsa: declararlo
+    # en el informe. Sin esto el agente no ganó la arena en ninguna prueba.
+    boss_hit: 1.0
 
 agent:
   gamma: 0.997                  # horizonte ~330 pasos; clave con recompensa terminal
   lr: 0.0001
   batch_size: 32
   buffer_size: 20000            # ~1.1 GB con obs + next_obs (4x84x84 uint8)
-  min_buffer_to_learn: 20000
-  train_freq: 4                 # un update cada N pasos de agente
-  target_update_freq: 1000      # en updates de gradiente (= 4000 pasos con train_freq 4)
+  # 20000 -> 5000 (2026-12-13): en el experimento arena_only empezar a
+  # actualizar a los 5k frames funcionó sin problemas. Ver docs/registro_preparacion.md.
+  min_buffer_to_learn: 5000
+  # 4 -> 1 (2026-12-13): un update por paso. Con 4, en 250k frames había ~15
+  # sincronizaciones de la red objetivo y no aprendía. ~2x más cómputo.
+  train_freq: 1                 # un update cada N pasos de agente
+  target_update_freq: 1000      # en updates de gradiente (= 1000 pasos con train_freq 1)
   grad_clip: 10.0
   double_dqn: true
 
   # Exploración: primera etapa con decaimiento largo; cada transición reinicia
   # a `epsilon_stage_start` para no llegar sin exploración a una etapa nueva.
   epsilon_start: 1.0
-  epsilon_end: 0.05
+  epsilon_end: 0.10             # 0.05 -> 0.10 (2026-12-13): más exploración residual
   epsilon_decay_frames: 500000
   epsilon_stage_start: 0.3
   epsilon_stage_decay_frames: 150000
@@ -85,8 +98,10 @@ curriculum:
   enabled: false
   order: "reverse"              # forward | reverse (o `sequence` explícita)
   sequence: null                # p. ej. ["arena", "door", "mid", "spawn"]
-  frames: 1500000               # presupuesto del currículo
-  consolidation_frames: 500000  # fase final común: spawn -> jefe
+  # Presupuesto 2M -> 4M (2026-12-13, decidido por Tomás): en el servidor cuesta
+  # ~2,7 h por corrida y deja margen al filtro de ε (>= 1,25M frames).
+  frames: 3000000               # presupuesto del currículo
+  consolidation_frames: 1000000 # fase final común: spawn -> jefe
   window: 50                    # ventana deslizante de episodios
   threshold: 0.85               # win rate requerido para avanzar
   min_episodes_per_stage: 50    # ventana completa antes de poder avanzar
@@ -95,12 +110,23 @@ curriculum:
   fixed_frames_per_stage: null  # ablación: duración fija por etapa (frames de emulador)
 
 train:
-  total_frames: 2000000
+  total_frames: 4000000
   eval_every_frames: 250000
   eval_episodes: 10             # eval full-level (spawn -> jefe)
   final_eval_episodes: 100      # S_final para la métrica P2
-  checkpoint_every_frames: 250000
+  # Evaluación acotada (2026-12-13): un episodio de evaluación se corta y cuenta
+  # como derrota tras N pasos de agente sin progreso (sin posición nueva y sin
+  # dañar al jefe). 750 pasos = 3000 frames = 50 s de juego. Solo afecta a la
+  # evaluación; el entrenamiento no cambia. null = sin corte.
+  eval_stall_steps: 750
+  eval_max_steps: null          # null = el tope del entorno (max_steps_per_episode)
+  # `last.pt` se sobrescribe cada N frames (para reanudar si se corta la sesión).
+  # Además se guarda una copia etiquetada en cada evaluación y fin de fase.
+  checkpoint_every_frames: 100000
   log_every_episodes: 10
   out_dir: "results"
   run_name: null                # null -> se deriva del config y la semilla
   device: "auto"                # auto | cpu | cuda
+  # Hilos de PyTorch por proceso. null = valor por defecto (todos los núcleos).
+  # Con varias corridas en paralelo conviene núcleos / corridas (ver scripts/).
+  num_threads: null

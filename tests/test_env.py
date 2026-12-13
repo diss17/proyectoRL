@@ -338,3 +338,121 @@ def test_spawn_goal_requires_defeating_the_mini_boss(tmp_path) -> None:
     assert terminated and info["won"] is True
     assert reward == pytest.approx(10.0)
     env.close()
+
+
+# --------------------------------------------------------------------------- #
+# Corrección A + C (2026-12-13): sub-etapas de la arena y timeout penalizado
+# --------------------------------------------------------------------------- #
+
+def _make_env_with_substates(tmp_path, **overrides) -> KirbyEnv:
+    for name in ("phase0_whispy_hp4.state", "phase0_whispy_hp2.state"):
+        (tmp_path / name).write_bytes(b"x")
+    return make_env(tmp_path, **overrides)
+
+
+def test_arena_stage_goal_is_lowering_boss_to_four(tmp_path) -> None:
+    env = _make_env_with_substates(tmp_path)
+    env.pyboy.memory[HP] = 6
+    env.pyboy.memory[BOSS_HP] = 6
+    env.pyboy.memory[ROOM] = 4
+    env.reset(options={"stage": "arena"})
+
+    env.pyboy.memory[BOSS_HP] = 5
+    _, _, terminated, _, info = env.step(0)
+    assert not terminated and info["won"] is False
+
+    env.pyboy.memory[BOSS_HP] = 4
+    _, reward, terminated, _, info = env.step(0)
+    assert terminated and info["won"] is True
+    assert reward == pytest.approx(10.0)
+    env.close()
+
+
+def test_arena_with_explicit_boss_goal_requires_full_defeat(tmp_path) -> None:
+    """La evaluación y la consolidación usan la meta 'boss': derrotarlo del todo."""
+    env = _make_env_with_substates(tmp_path)
+    env.pyboy.memory[HP] = 6
+    env.pyboy.memory[BOSS_HP] = 6
+    env.pyboy.memory[ROOM] = 4
+    env.reset(options={"stage": "arena", "goal": "boss"})
+
+    env.pyboy.memory[BOSS_HP] = 2
+    _, _, terminated, _, info = env.step(0)
+    assert not terminated and info["won"] is False
+
+    env.pyboy.memory[BOSS_HP] = 0
+    _, _, terminated, _, info = env.step(0)
+    assert terminated and info["won"] is True
+    env.close()
+
+
+def test_substage_rejects_boss_already_below_its_goal(tmp_path) -> None:
+    env = _make_env_with_substates(tmp_path)
+    env.pyboy.memory[HP] = 6
+    env.pyboy.memory[ROOM] = 4
+    env.pyboy.memory[BOSS_HP] = 2  # arena_hp4 debe empezar con el jefe por encima de 2
+
+    with pytest.raises(ValueError, match="boss_hp"):
+        env.reset(options={"stage": "arena_hp4"})
+    env.close()
+
+
+def test_hp2_substage_wins_on_defeat(tmp_path) -> None:
+    env = _make_env_with_substates(tmp_path)
+    env.pyboy.memory[HP] = 6
+    env.pyboy.memory[ROOM] = 4
+    env.pyboy.memory[BOSS_HP] = 2
+    env.reset(options={"stage": "arena_hp2"})
+
+    env.pyboy.memory[BOSS_HP] = 1
+    _, _, terminated, _, _ = env.step(0)
+    assert not terminated
+    env.pyboy.memory[BOSS_HP] = 0
+    _, _, terminated, _, info = env.step(0)
+    assert terminated and info["won"] is True
+    env.close()
+
+
+def test_timeout_is_penalised_like_death(tmp_path) -> None:
+    env = make_env(
+        tmp_path,
+        max_steps_per_episode=1,
+        reward={"win": 10.0, "death": -5.0, "damage": -0.5, "timeout": -5.0},
+    )
+    env.pyboy.memory[HP] = 6
+    env.pyboy.memory[ROOM] = 0
+    env.reset(options={"stage": "spawn"})
+
+    _, reward, terminated, truncated, _ = env.step(0)
+    assert truncated and not terminated
+    assert reward == pytest.approx(-5.0)
+    env.close()
+
+
+def test_base_config_penalises_timeout_like_death() -> None:
+    from src.utils import load_config
+
+    reward = load_config("configs/base.yaml")["env"]["reward"]
+    assert reward["timeout"] == reward["death"] == -5.0
+
+
+def test_boss_hit_reward_is_off_by_default_and_counts_hits(tmp_path) -> None:
+    env = _make_env_with_substates(tmp_path)
+    env.pyboy.memory[HP] = 6
+    env.pyboy.memory[BOSS_HP] = 6
+    env.pyboy.memory[ROOM] = 4
+    env.reset(options={"stage": "arena", "goal": "boss"})
+    env.pyboy.memory[BOSS_HP] = 5
+    _, reward, _, _, info = env.step(0)
+    assert info["boss_hits"] == 1 and reward == pytest.approx(0.0)
+
+    env = _make_env_with_substates(
+        tmp_path, reward={"win": 10.0, "death": -5.0, "damage": -0.5, "boss_hit": 1.0}
+    )
+    env.pyboy.memory[HP] = 6
+    env.pyboy.memory[BOSS_HP] = 6
+    env.pyboy.memory[ROOM] = 4
+    env.reset(options={"stage": "arena", "goal": "boss"})
+    env.pyboy.memory[BOSS_HP] = 4
+    _, reward, _, _, _ = env.step(0)
+    assert reward == pytest.approx(2.0)

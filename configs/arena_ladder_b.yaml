@@ -1,0 +1,50 @@
+# VARIANTE de la validación con A + B + C: igual que arena_ladder.yaml más
+# +1 por cada punto de vida que pierde el jefe (opción B). Solo para comparar.
+#
+# VALIDACIÓN de la corrección A + C (2026-12-13). No es parte del experimento principal.
+#
+# Pregunta: con las sub-etapas de la arena (Whispy a 2 y 4 de vida) y el timeout
+# penalizado (-5), ¿el agente llega a ganar la pelea completa? En el segundo
+# avance (configs/arena_only.yaml, sin corrección) obtuvo 0 % en 250k frames.
+#
+# Currículo inverso solo dentro de la arena: arena_hp2 -> arena_hp4 -> arena.
+# Misma escala que arena_only para comparar: 250k frames, ε decae en 150k,
+# buffer mínimo 5000, tope de 1500 pasos por episodio. Se evalúa la pelea
+# COMPLETA (Whispy con 6 de vida hasta derrotarlo) cada 25k frames.
+#
+# Diferencias con el experimento principal (solo para que quepa en 250k):
+#   - epsilon_gate 0.10 -> 0.30: con 250k frames y la regla de ε <= 0.1 no
+#     habría tiempo de pasar de etapa;
+#   - window/min_episodes 50 -> 20 y threshold 0.85 -> 0.6.
+defaults: base.yaml
+
+env:
+  max_steps_per_episode: 1500
+  reward:
+    boss_hit: 1.0
+
+agent:
+  min_buffer_to_learn: 5000
+  epsilon_decay_frames: 150000
+  epsilon_stage_decay_frames: 50000
+
+curriculum:
+  enabled: true
+  sequence: ["arena_hp2", "arena_hp4", "arena"]
+  frames: 250000
+  consolidation_frames: 0
+  window: 20
+  min_episodes_per_stage: 20
+  threshold: 0.6
+  epsilon_gate: 0.30
+  replay_prob: 0.2
+
+train:
+  total_frames: 250000
+  eval_every_frames: 25000
+  eval_episodes: 10
+  final_eval_episodes: 30
+  checkpoint_every_frames: 50000
+  eval_stage: "arena"
+  eval_goal: "boss"
+  run_name: "arena_ladder_b"

@@ -17,6 +17,9 @@ class RewardConfig:
     damage: float = -0.5
     progress: float = 0.0
     timeout: float = 0.0
+    # Opción B (no usada en el experimento principal salvo decisión explícita):
+    # recompensa por cada punto de vida que pierde el jefe o mini-jefe.
+    boss_hit: float = 0.0
 
     @classmethod
     def from_config(cls, raw: dict | None) -> "RewardConfig":
@@ -31,6 +34,7 @@ def compute_reward(
     damaged: bool = False,
     x_progress: float = 0.0,
     truncated: bool = False,
+    boss_hits: int = 0,
 ) -> float:
     """Recompensa escalar de un paso de agente."""
     reward = 0.0
@@ -42,6 +46,8 @@ def compute_reward(
         reward += cfg.damage
     if cfg.progress and x_progress:
         reward += cfg.progress * float(x_progress)
+    if cfg.boss_hit and boss_hits > 0:
+        reward += cfg.boss_hit * int(boss_hits)
     if truncated and not (won or died):
         reward += cfg.timeout
     return float(reward)
@@ -50,5 +56,5 @@ def compute_reward(
 def describe(cfg: RewardConfig) -> str:
     return (
         f"win={cfg.win} death={cfg.death} damage={cfg.damage} "
-        f"progress={cfg.progress} timeout={cfg.timeout}"
+        f"progress={cfg.progress} timeout={cfg.timeout} boss_hit={cfg.boss_hit}"
     )
