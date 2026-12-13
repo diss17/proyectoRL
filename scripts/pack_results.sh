@@ -8,7 +8,7 @@
 #   scp usuario@servidor:RUTA/proyectoRL/results_AAAAMMDD_HHMM.tar.gz .
 set -euo pipefail
 cd "$(dirname "$0")/.."
-PY=python; [[ -d .venv ]] && PY=.venv/bin/python
+source scripts/_python.sh
 
 "$PY" -m src.compare --results results --out results/comparison.md || echo "(aviso: compare falló)"
 "$PY" tools/run_status.py results > results/status.txt || true

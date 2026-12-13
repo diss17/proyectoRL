@@ -80,7 +80,7 @@ Las tres configs comparten agente, recompensa y presupuesto; un test verifica qu
 ## Inicio rápido
 
 ```powershell
-# Verificar todo sin ROM ni emulador (90 tests)
+# Verificar todo sin ROM ni emulador (91 tests)
 pytest tests/ -v
 
 # Entrenar

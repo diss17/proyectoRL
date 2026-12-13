@@ -7,7 +7,8 @@
 # Por eso, ante cualquier problema, basta con volver a ejecutar este script.
 #
 # Uso (desde la raíz del repo):
-#   bash scripts/launch_runs.sh                       # 9 corridas, 3 en paralelo
+#   bash scripts/launch_runs.sh                       # 9 corridas; paralelo automático
+#                                                     # (las 9 a la vez si hay GPU y >= 18 núcleos)
 #   bash scripts/launch_runs.sh --parallel 2
 #   bash scripts/launch_runs.sh --groups "reverse" --seeds "0"
 #   bash scripts/launch_runs.sh --dry-run             # muestra el plan sin lanzar
@@ -20,7 +21,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-PARALLEL=3
+PARALLEL=auto
 GROUPS_LIST="control forward reverse"
 SEEDS="0 1 2"
 SESSION=kirby
@@ -43,6 +44,11 @@ while [[ $# -gt 0 ]]; do
 done
 
 NPROC=$(nproc)
+if [[ "$PARALLEL" == "auto" ]]; then
+  # Cada corrida necesita ~2 núcleos (emulador + PyTorch) y ~2 GB de RAM.
+  # Con GPU la red va a la tarjeta y el límite es la CPU: núcleos / 2, máximo 9.
+  PARALLEL=$(( NPROC / 2 )); (( PARALLEL > 9 )) && PARALLEL=9; (( PARALLEL < 1 )) && PARALLEL=1
+fi
 [[ -z "$THREADS" ]] && THREADS=$(( NPROC / PARALLEL )) && (( THREADS < 1 )) && THREADS=1
 mkdir -p results/logs
 
@@ -58,23 +64,32 @@ for i in "${!JOBS[@]}"; do
   LANES[$lane]="${LANES[$lane]:-} ${JOBS[$i]}"
 done
 
-PY="python"
-[[ -d .venv ]] && PY="$(pwd)/.venv/bin/python"
-DEV_ARG=""
-[[ -n "$DEVICE" ]] && DEV_ARG="--device $DEVICE"
+source scripts/_python.sh   # conda activo, .venv o python3 (ruta absoluta en $PY)
 
-lane_cmd() {
-  local jobs="$1" cmd=""
-  for job in $jobs; do
-    local g=${job%%:*} s=${job##*:}
-    cmd+="echo \"[\$(date '+%F %T')] inicio ${g}_s${s}\" | tee -a results/logs/launcher.log; "
-    cmd+="$PY -u -m src.train --config configs/${g}.yaml --seed ${s} --resume auto"
-    cmd+=" --threads ${THREADS} ${DEV_ARG} ${EXTRA[*]:-} >> results/logs/${g}_s${s}.log 2>&1"
-    cmd+=" && echo \"[\$(date '+%F %T')] fin ${g}_s${s}\" | tee -a results/logs/launcher.log"
-    cmd+=" || echo \"[\$(date '+%F %T')] ERROR ${g}_s${s} (ver results/logs/${g}_s${s}.log)\" | tee -a results/logs/launcher.log; "
-  done
-  cmd+="echo \"[\$(date '+%F %T')] carril terminado\" | tee -a results/logs/launcher.log"
-  printf '%s' "$cmd"
+# Cada carril es un pequeño script en results/logs/carrilN.sh (evita problemas
+# de comillas al pasar comandos largos a tmux/nohup y deja registro de qué se lanzó).
+write_lane() {
+  local idx="$1" jobs="$2" file="results/logs/carril$1.sh"
+  {
+    echo '#!/usr/bin/env bash'
+    echo "# Generado por launch_runs.sh el $(date '+%F %T')"
+    printf 'cd %q\n' "$(pwd)"
+    echo 'stamp() { date "+%F %T"; }'
+    for job in $jobs; do
+      local g=${job%%:*} s=${job##*:}
+      echo "echo \"[\$(stamp)] inicio ${g}_s${s} (carril $idx)\" | tee -a results/logs/launcher.log"
+      printf '%q -u -m src.train --config configs/%s.yaml --seed %s --resume auto --threads %s' \
+        "$PY" "$g" "$s" "$THREADS"
+      [[ -n "$DEVICE" ]] && printf ' --device %q' "$DEVICE"
+      for a in "${EXTRA[@]}"; do printf ' %q' "$a"; done
+      printf ' >> results/logs/%s_s%s.log 2>&1 \\\n' "$g" "$s"
+      echo "  && echo \"[\$(stamp)] fin ${g}_s${s}\" | tee -a results/logs/launcher.log \\"
+      echo "  || echo \"[\$(stamp)] ERROR ${g}_s${s} (ver results/logs/${g}_s${s}.log)\" | tee -a results/logs/launcher.log"
+    done
+    echo "echo \"[\$(stamp)] carril $idx terminado\" | tee -a results/logs/launcher.log"
+  } > "$file"
+  chmod +x "$file"
+  printf '%s' "$file"
 }
 
 echo "Corridas: ${#JOBS[@]} | en paralelo: $PARALLEL | hilos por corrida: $THREADS | núcleos: $NPROC"
@@ -90,19 +105,20 @@ git rev-parse HEAD > results/logs/launch_commit.txt 2>/dev/null || true
 if command -v tmux >/dev/null 2>&1; then
   tmux has-session -t "$SESSION" 2>/dev/null && tmux kill-session -t "$SESSION"
   for i in "${!LANES[@]}"; do
-    cmd=$(lane_cmd "${LANES[$i]}")
+    lane=$(write_lane "$i" "${LANES[$i]}")
+    # `exec bash` deja la ventana abierta al terminar, para poder revisarla.
     if (( i == 0 )); then
-      tmux new-session -d -s "$SESSION" -n "carril$i" "bash -c '$cmd; exec bash'"
+      tmux new-session -d -s "$SESSION" -n "carril$i" "bash $lane; exec bash"
     else
-      tmux new-window -t "$SESSION" -n "carril$i" "bash -c '$cmd; exec bash'"
+      tmux new-window -t "$SESSION" -n "carril$i" "bash $lane; exec bash"
     fi
   done
   echo "Lanzado en tmux (sesión '$SESSION'). Puedes cerrar la conexión SSH."
   echo "Ver: tmux attach -t $SESSION   |   Avance: bash scripts/status.sh"
 else
   for i in "${!LANES[@]}"; do
-    cmd=$(lane_cmd "${LANES[$i]}")
-    nohup bash -c "$cmd" > "results/logs/carril$i.nohup" 2>&1 &
+    lane=$(write_lane "$i" "${LANES[$i]}")
+    nohup bash "$lane" > "results/logs/carril$i.nohup" 2>&1 &
   done
   echo "Lanzado con nohup (tmux no está instalado). Puedes cerrar la conexión SSH."
   echo "Avance: bash scripts/status.sh"

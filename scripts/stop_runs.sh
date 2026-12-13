@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 SESSION=${1:-kirby}
 
-pkill -f "results/logs/launcher.log" 2>/dev/null || true   # carriles (bash -c ...)
+pkill -f "results/logs/carril[0-9]+\.sh" 2>/dev/null || true   # carriles
 pids=$(pgrep -f "src.train --config configs/" || true)
 if [[ -n "$pids" ]]; then
   kill -TERM $pids 2>/dev/null || true

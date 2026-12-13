@@ -65,6 +65,11 @@ env:
     # Corrección C (2026-12-13): 0.0 -> -5.0. Con timeout = 0 y muerte = -5,
     # esconderse hasta el timeout era el óptimo local (docs/experimento_arena_only.md).
     timeout: -5.0
+    # Opción B (2026-12-13, decidido por Tomás): +1 por cada punto de vida que
+    # pierde el jefe (Whispy y también Poppy Bros. Sr., que usa la misma dirección).
+    # Idéntico en los 3 grupos. Rompe la recompensa estrictamente esparsa: declararlo
+    # en el informe. Sin esto el agente no ganó la arena en ninguna prueba.
+    boss_hit: 1.0
 
 agent:
   gamma: 0.997                  # horizonte ~330 pasos; clave con recompensa terminal
@@ -74,15 +79,17 @@ agent:
   # 20000 -> 5000 (2026-12-13): en el experimento arena_only empezar a
   # actualizar a los 5k frames funcionó sin problemas. Ver docs/registro_preparacion.md.
   min_buffer_to_learn: 5000
-  train_freq: 4                 # un update cada N pasos de agente
-  target_update_freq: 1000      # en updates de gradiente (= 4000 pasos con train_freq 4)
+  # 4 -> 1 (2026-12-13): un update por paso. Con 4, en 250k frames había ~15
+  # sincronizaciones de la red objetivo y no aprendía. ~2x más cómputo.
+  train_freq: 1                 # un update cada N pasos de agente
+  target_update_freq: 1000      # en updates de gradiente (= 1000 pasos con train_freq 1)
   grad_clip: 10.0
   double_dqn: true
 
   # Exploración: primera etapa con decaimiento largo; cada transición reinicia
   # a `epsilon_stage_start` para no llegar sin exploración a una etapa nueva.
   epsilon_start: 1.0
-  epsilon_end: 0.05
+  epsilon_end: 0.10             # 0.05 -> 0.10 (2026-12-13): más exploración residual
   epsilon_decay_frames: 500000
   epsilon_stage_start: 0.3
   epsilon_stage_decay_frames: 150000

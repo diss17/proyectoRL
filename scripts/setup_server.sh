@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
-# Prepara el servidor para entrenar: entorno virtual, dependencias y verificaciones.
+# Prepara el servidor para entrenar: entorno de Python, dependencias y verificaciones.
+#
+# Entorno de Python:
+#   - Si hay un entorno conda ACTIVADO (conda activate kirby), instala ahí.
+#   - Si no, crea y usa un entorno virtual .venv en el repo.
 #
 # Uso (desde la raíz del repo):
 #   bash scripts/setup_server.sh            # detecta GPU; sin GPU instala torch para CPU
 #   bash scripts/setup_server.sh --cpu      # fuerza torch para CPU (descarga ~200 MB, no ~2 GB)
 #   bash scripts/setup_server.sh --gpu      # fuerza torch con CUDA (el de PyPI)
+#
+# Con GPU NVIDIA se instala el torch de PyPI, que trae CUDA incluido (no hace
+# falta instalar el toolkit de CUDA, solo el driver). En Python 3.10 pip elige
+# torch 2.14.x, la última versión compatible.
 #
 # Al terminar debe imprimir "SERVIDOR LISTO". Si algo falla, se detiene y dice qué.
 set -euo pipefail
@@ -44,12 +52,17 @@ print(sys.version)
 assert sys.version_info >= (3, 10)
 PY
 
+if [[ -n "${CONDA_PREFIX:-}" && "${CONDA_DEFAULT_ENV:-base}" != "base" ]]; then
+step "Entorno conda ($CONDA_DEFAULT_ENV)"
+echo "Se instalará en el entorno conda activo: $CONDA_PREFIX"
+else
 step "Entorno virtual ($VENV)"
 if [[ ! -d "$VENV" ]]; then
-  "$PYTHON" -m venv "$VENV" || fail "no se pudo crear el venv (¿falta el paquete python3-venv?)"
+  "$PYTHON" -m venv "$VENV" || fail "no se pudo crear el venv. En Ubuntu falta el paquete python3-venv: pídele a quien administra el servidor 'sudo apt install python3-venv', o usa: pip install --user virtualenv && python3 -m virtualenv .venv"
 fi
 # shellcheck disable=SC1091
 source "$VENV/bin/activate"
+fi
 python -m pip install --quiet --upgrade pip
 
 step "Dependencias"
@@ -64,7 +77,15 @@ import torch
 for pkg in ("torch", "pyboy", "gymnasium", "numpy"):
     print(f"{pkg:10s} {metadata.version(pkg)}")
 print("CUDA disponible:", torch.cuda.is_available(), "| hilos torch:", torch.get_num_threads())
+if torch.cuda.is_available():
+    print("GPU:", torch.cuda.get_device_name(0), "| CUDA de torch:", torch.version.cuda)
+    x = torch.randn(256, 256, device="cuda")
+    print("Prueba en GPU OK:", float((x @ x).sum()) == float((x @ x).sum()))
 PY
+if [[ "$HAS_GPU" == "1" ]]; then
+  python -c "import torch,sys; sys.exit(0 if torch.cuda.is_available() else 1)" \
+    || fail "hay GPU pero torch no la ve (¿driver? prueba: pip install --force-reinstall torch)"
+fi
 
 step "ROM"
 [[ -f roms/kirby.gb ]] || fail "falta roms/kirby.gb (cópiala con: scp kirby.gb usuario@servidor:$(pwd)/roms/)"

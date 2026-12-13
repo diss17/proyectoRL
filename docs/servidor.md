@@ -5,6 +5,14 @@ reverse × semillas 0, 1 y 2) en un servidor Linux remoto. Los cambios y
 decisiones que llevaron a esta guía están en
 [`registro_preparacion.md`](registro_preparacion.md).
 
+## Servidor del proyecto
+
+Ubuntu, 20 núcleos, 62 GB de RAM, GPU NVIDIA RTX 4080 (16 GB, driver 580 /
+CUDA 13.0), Python 3.10 del sistema (solo existe `python3`, no `python`). Los
+scripts detectan esto solos: usan la GPU (`device: auto`) y lanzan las 9
+corridas a la vez (20 núcleos / 2 por corrida, con tope 9; ~2 GB de RAM y
+~0,5 GB de GPU cada una).
+
 ## 0. Qué hace cada script
 
 | Script | Para qué | Cuánto tarda |
@@ -36,14 +44,36 @@ Los save states (`saves/*.state`) sí están en el repositorio.
 
 ## 2. Instalar y verificar
 
+### Opción recomendada: entorno conda
+
+Requiere Miniconda instalado en tu carpeta personal (sin sudo). Una sola vez:
+
 ```bash
 ssh usuario@servidor
 cd ~/proyectoRL
-bash scripts/setup_server.sh          # sin GPU instala torch para CPU (más liviano)
+conda create -n kirby python=3.11 -y   # crea el entorno "kirby" con Python 3.11
+conda activate kirby                   # lo activa: el prompt empieza con (kirby)
+bash scripts/setup_server.sh           # instala todo DENTRO de kirby y verifica
 ```
 
-Debe terminar con `SERVIDOR LISTO`. Si el servidor tiene varias versiones de
-Python, puedes elegir una: `PYTHON=python3.11 bash scripts/setup_server.sh`.
+Cada vez que vuelvas a conectarte por SSH, antes de usar cualquier script:
+
+```bash
+cd ~/proyectoRL
+conda activate kirby
+```
+
+Los scripts usan el entorno conda activo (si no hay uno activo, usan `.venv`).
+
+### Alternativa: entorno virtual `.venv`
+
+```bash
+bash scripts/setup_server.sh   # sin conda activo, crea .venv con python3 del sistema
+```
+
+En ambos casos debe terminar con `SERVIDOR LISTO`. Con GPU instala el torch de
+PyPI, que trae CUDA incluido (solo hace falta el driver, que ya está), y
+comprueba que torch ve la tarjeta.
 Si `tmux` no está instalado, los scripts usan `nohup` (funciona igual, pero no
 se pueden "mirar" las ventanas).
 
@@ -77,8 +107,8 @@ necesitan ~1,5 × N GB libres.
 ## 4. Lanzar las 9 corridas
 
 ```bash
-bash scripts/launch_runs.sh --parallel 3 --dry-run   # muestra el plan
-bash scripts/launch_runs.sh --parallel 3             # lanza
+bash scripts/launch_runs.sh --dry-run   # muestra el plan (en el servidor: 9 a la vez)
+bash scripts/launch_runs.sh             # lanza
 ```
 
 Ya puedes cerrar la sesión SSH: las corridas siguen en `tmux`.
@@ -110,10 +140,10 @@ Corte de SSH: no pasa nada, las corridas siguen en `tmux`.
 Reinicio del servidor, `kill` o error: vuelve a lanzar **el mismo comando**:
 
 ```bash
-bash scripts/launch_runs.sh --parallel 3
+bash scripts/launch_runs.sh
 ```
 
-Cada corrida usa `--resume auto`: las terminadas se saltan y las que quedaron a
+(con el entorno conda activado). Cada corrida usa `--resume auto`: las terminadas se saltan y las que quedaron a
 medias siguen desde su último `checkpoints/last.pt` (se guarda cada 100k
 frames; como mucho se pierden unos minutos). Los registros posteriores al
 checkpoint se borran para no duplicar filas. El replay buffer no se guarda: se

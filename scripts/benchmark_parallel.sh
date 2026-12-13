@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
-# Mide los fps de entrenamiento con 1, 2, 3 (y 4) corridas en paralelo.
+# Mide los fps de entrenamiento con varias corridas en paralelo
+# (1, 2, 3 en máquinas chicas; 1, 3, 6, 9 con 16 núcleos o más).
 # Sirve para elegir --parallel en launch_runs.sh: conviene el N que maximiza
 # fps_total sin que cada corrida se vuelva demasiado lenta.
 #
 # Uso: bash scripts/benchmark_parallel.sh [dir_salida] [frames]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ -d .venv ]] && source .venv/bin/activate
+source scripts/_python.sh
 
 OUT=${1:-results_smoke/bench}
 FRAMES=${2:-60000}          # incluye 20k frames sin updates (llenado del buffer)
 NPROC=$(nproc)
 mkdir -p "$OUT"
-MAXN=3; (( NPROC >= 8 )) && MAXN=4
+LEVELS="1 2 3"; (( NPROC >= 8 )) && LEVELS="1 2 3 4"; (( NPROC >= 16 )) && LEVELS="1 3 6 9"
+LEVELS=${BENCH_LEVELS:-$LEVELS}
 
 printf '%-9s %-8s %-14s %-10s\n' "paralelo" "hilos" "fps_por_corrida" "fps_total"
-for n in $(seq 1 "$MAXN"); do
+for n in $LEVELS; do
   threads=$(( NPROC / n )); (( threads < 1 )) && threads=1
   pids=()
   for i in $(seq 1 "$n"); do

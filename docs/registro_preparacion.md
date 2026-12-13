@@ -111,6 +111,28 @@ ningún currículo complete sus 6 etapas. Alternativas posibles: bajar
 
 ---
 
+### D4. B + más actualizaciones (decidido por Tomás, 2026-12-13)
+
+A partir de §6, en `configs/base.yaml` (idéntico en los 3 grupos):
+
+| Parámetro | Antes | Ahora | Motivo |
+|---|---|---|---|
+| `env.reward.boss_hit` | 0 | **+1** por punto de vida que pierde el jefe | Sin esto no hubo victorias greedy en ninguna prueba |
+| `agent.train_freq` | 4 | **1** | 4× actualizaciones por frame; ~2× tiempo de cómputo |
+| `agent.epsilon_end` | 0,05 | **0,10** | Más exploración residual |
+
+Consecuencias que hay que declarar en el informe:
+
+- La recompensa ya no es estrictamente esparsa: hay shaping mínimo por golpe
+  al jefe. `boss_hp` (0xD093) también es la vida de Poppy Bros. Sr., así que
+  el +1 aplica también al mini-jefe de la sala 2.
+- Con `epsilon_end = 0,10` igual a `epsilon_gate = 0,10`, un episodio solo
+  cuenta para avanzar cuando ε terminó de decaer: la primera etapa no puede
+  pasar antes de 500k frames y cada transición cuesta al menos 150k. Mínimo
+  para llegar a la sexta etapa: 500k + 5 × 150k = **1,25M de los 1,5M** del
+  currículo (antes 1,07M, ver D3). Se agregó una tolerancia numérica al filtro
+  para que ε = 0,10000000000000003 (redondeo) cuente.
+
 ## 3. Cambios de infraestructura (no cambian el diseño experimental)
 
 | # | Cambio | Archivo(s) | Motivo |
@@ -128,7 +150,8 @@ ningún currículo complete sus 6 etapas. Alternativas posibles: bajar
 | I11 | `--set clave=valor`, `--run-name`, `--out-dir` | `src/train.py` | Smoke tests y pruebas sin crear configs |
 | I12 | fps en cada línea de log; duración y episodios cortados en cada `[eval]` | `src/train.py` | Seguimiento por SSH |
 | I13 | `pyboy==2.9.0` fijado; cotas para el resto; `matplotlib` y `pandas` agregados (los usa `tools/plot_run.py`) | `requirements.txt` | Los save states dependen de la versión de PyBoy |
-| I14 | Recompensa opcional `reward.boss_hit` (opción B), por defecto 0 | `src/env/rewards.py`, `src/env/kirby_env.py` | Para comparar en la validación; no se usa en los 3 grupos |
+| I14 | Recompensa opcional `reward.boss_hit` (opción B), por defecto 0 (desde D4: +1) | `src/env/rewards.py`, `src/env/kirby_env.py` | Probada en la validación; adoptada en los 3 grupos desde D4 |
+| I15 | Scripts compatibles con conda (`scripts/_python.sh` elige: conda activo, `.venv` o `python3`); cada carril de `launch_runs.sh` se escribe en `results/logs/carrilN.sh`; paralelo automático (núcleos/2, máx. 9); `setup_server.sh` comprueba que torch ve la GPU | `scripts/` | Servidor real: RTX 4080, 20 núcleos, Python 3.10, conda |
 
 ### Scripts para el servidor (`scripts/`)
 
@@ -146,11 +169,14 @@ ningún currículo complete sus 6 etapas. Alternativas posibles: bajar
 
 ## 4. Verificación hecha
 
-- Tests: 73 → **90**, todos pasan (`pytest -q`). Nuevos: reanudación, limpieza
+- Tests: 73 → **91**, todos pasan (`pytest -q`) con Python 3.10 y 3.13. Nuevos: reanudación, limpieza
   de CSV, `run_info.json`, corte de evaluaciones, `--set`, sub-etapas de la
   arena, timeout penalizado, `boss_hit`.
-- `scripts/setup_server.sh`: termina con `SERVIDOR LISTO` (Linux, Python 3.13,
-  torch 2.15, PyBoy 2.9.0).
+- `scripts/setup_server.sh`: termina con `SERVIDOR LISTO` con Python 3.13
+  (torch 2.15) y con Python 3.10 (torch 2.14.1, numpy 2.2.6, PyBoy 2.9.0),
+  tanto con `.venv` como simulando un entorno conda activo.
+- `scripts/launch_runs.sh` + `status.sh` + `stop_runs.sh`: lanzamiento real en
+  tmux, seguimiento y detención con checkpoint guardado.
 - `scripts/smoke_test.sh`: las 3 corridas mínimas terminan, el corte con
   SIGTERM deja checkpoint, la reanudación termina sin filas duplicadas y una
   tercera llamada detecta que la corrida ya terminó.

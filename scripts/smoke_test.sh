@@ -11,7 +11,7 @@
 # Resultados en results_smoke/ (no versionado). Se puede borrar después.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ -d .venv ]] && source .venv/bin/activate
+source scripts/_python.sh
 
 OUT=results_smoke
 SKIP_BENCH=0

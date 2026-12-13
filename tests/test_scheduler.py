@@ -161,3 +161,11 @@ def test_sequences_come_from_the_same_stage_registry() -> None:
     assert build_sequence(order="forward") == full_forward
     assert build_sequence(order="reverse") == list(reversed(full_forward))
     assert set(build_sequence("reverse")) == set(build_sequence("forward"))
+
+
+def test_epsilon_gate_tolerates_float_rounding() -> None:
+    from src.utils import EpsilonSchedule
+
+    sched = CurriculumScheduler(["arena", "door"], window=1, threshold=0.5, epsilon_gate=0.10)
+    eps = EpsilonSchedule(0.3, 0.1, 150_000).value(10**9)  # 0.10000000000000003
+    assert sched.record_episode("arena", True, epsilon=eps) is True
