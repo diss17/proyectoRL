@@ -599,9 +599,9 @@ Mejor % de victorias por etapa (50 episodios seguidos con ε ≤ 0,1), semillas
   ya había terminado a los 4,8M frames.
 - Nivel completo durante el entrenamiento: 0 victorias. Retorno medio de los
   últimos 200 episodios: control 5,8 / 9,5 / 10,1; forward 5,2 / 4,7 / 6,5;
-  reverse 6,6 / 6,6 / 3,8. Con 0,1 por tile, un retorno de ~6–10 equivale a
-  avanzar unas 60–100 tiles: el agente cruza buena parte del primer tramo pero
-  no pasa de Poppy Bros. Sr. (Poppy está en ~101 tiles).
+  reverse 6,6 / 6,6 / 3,8. El retorno mezcla progreso (0,1 por tile),
+  posiciones nuevas (0,1 c/u), daño y timeout, así que no se traduce
+  directamente en distancia; no registramos hasta dónde llega cada episodio.
 - Control acumula muchos más episodios de nivel completo (700–1 000 contra
   110–145) porque entrena solo eso; aun así no gana.
 - Resultados descargados con `scripts/pack_results.sh`
