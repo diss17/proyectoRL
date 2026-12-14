@@ -553,3 +553,41 @@ las 8:00.
 **Prueba local.** Corrida corta de `prog_forward` (40k frames, tope 2k por
 etapa): recorre las 16 etapas, pasa a consolidación, evalúa y guarda
 checkpoint sin errores.
+
+### Resultado parcial (5,1M de 6M frames, 14-12 a las 0:41)
+
+Nivel completo: 0 victorias en entrenamiento en los 9 runs (control: 605–886
+episodios, retorno medio de los últimos 200 entre 6,7 y 10,2; forward y
+reverse llevan solo 20–33 episodios de consolidación) y 0 % en la evaluación
+de los 5M.
+
+Mejor % de victorias por etapa (50 episodios seguidos con ε ≤ 0,1), semillas
+0/1/2 → promedio, comparado con `fine_*` (§11):
+
+| Etapa | Forward prog | Reverse prog | Forward fine | Reverse fine |
+|---|---|---|---|---|
+| spawn_s | 18/20/0 → 13 % | 68/2/12 → 27 % | 0 % | – |
+| spawn_b | 24/28/32 → 28 % | 4/2/40 → 15 % | 1 % | – |
+| spawn_c | 14/22/16 → 17 % | 50/56/4 → 37 % | 4 % | 0 % |
+| poppy | 64/52/58 → 58 % | 14/58/46 → 39 % | 34 % | 28 % |
+| poppy_hp2 | 58/56/64 → 59 % | 12/26/44 → 27 % | 48 % | 17 % |
+| poppy_hp1 | 72/64/66 → 67 % | 18/24/34 → 25 % | 56 % | 18 % |
+| mid_s | 56/52/22 → 43 % | 52/64/84 → 67 % | 0 % | 9 % |
+| mid_b | 88/88/62 → 79 % | 86/86/100 → 91 % | 10 % | 7 % |
+| mid_c | 22/50/66 → 46 % | 62/62/52 → 59 % | 34 % | 7 % |
+| door_s | 0/0/50 → 17 % | 24/22/50 → 32 % | 0 % | 8 % |
+| door_b | 18/44/2 → 21 % | 50/40/50 → 47 % | 1 % | 1 % |
+| door_c | 24/50/6 → 27 % | 50/14/12 → 25 % | 3 % | 1 % |
+| arena_f | 14/24/12 → 17 % | 20/16/10 → 15 % | 5 % | 5 % |
+| arena_hp4_f | 10/10/12 → 11 % | 16/12/8 → 12 % | – | 13 % |
+| arena_hp2_f | 38/44/46 → 43 % | 56/58/38 → 51 % | – | 36 % |
+| arena_hp1 | –/14/28 → 21 % | 34/40/26 → 33 % | – | 18 % |
+
+- La recompensa de progreso resolvió en buena parte la navegación: spawn, mid
+  y el árbol pasan de 0–8 % a 13–91 %. Los dos currículos entrenaron ahora las
+  16 etapas.
+- Reverse supera a forward en mid, el árbol y Whispy; forward supera a
+  reverse en Poppy y `spawn_b`.
+- El nivel completo sigue en 0 %: para ganarlo hay que encadenar 16 etapas, y
+  con tasas por etapa de 10–90 % la probabilidad de encadenarlas todas es
+  prácticamente nula (el producto de las tasas promedio es < 0,0001 %).
