@@ -591,3 +591,18 @@ Mejor % de victorias por etapa (50 episodios seguidos con ε ≤ 0,1), semillas
 - El nivel completo sigue en 0 %: para ganarlo hay que encadenar 16 etapas, y
   con tasas por etapa de 10–90 % la probabilidad de encadenarlas todas es
   prácticamente nula (el producto de las tasas promedio es < 0,0001 %).
+
+### Resultado final (terminó el 14-12 a la 1:28)
+
+- Evaluación final (50 episodios greedy, nivel completo): 0 % en los 9 runs.
+- La tabla por etapa no cambia respecto del resultado parcial: el currículo
+  ya había terminado a los 4,8M frames.
+- Nivel completo durante el entrenamiento: 0 victorias. Retorno medio de los
+  últimos 200 episodios: control 5,8 / 9,5 / 10,1; forward 5,2 / 4,7 / 6,5;
+  reverse 6,6 / 6,6 / 3,8. Con 0,1 por tile, un retorno de ~6–10 equivale a
+  avanzar unas 60–100 tiles: el agente cruza buena parte del primer tramo pero
+  no pasa de Poppy Bros. Sr. (Poppy está en ~101 tiles).
+- Control acumula muchos más episodios de nivel completo (700–1 000 contra
+  110–145) porque entrena solo eso; aun así no gana.
+- Resultados descargados con `scripts/pack_results.sh`
+  (`results_20261214_0130.tar.gz`) y redes finales en `prog_checkpoints.tar.gz`.
