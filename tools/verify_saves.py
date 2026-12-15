@@ -1,4 +1,4 @@
-"""Verifica los save states de las etapas (4 del nivel + 2 sub-etapas de la arena).
+"""Verifica los save states de las etapas (4 del nivel, sub-etapas de la arena y etapas cortas).
 
 Para cada archivo:
   - lo carga dos veces en sesiones distintas y compara el hash de la pantalla,
@@ -8,6 +8,10 @@ Para cada archivo:
   - corre 120 frames sin input para comprobar que el punto es estable
     (Kirby no muere; perder algo de hp en la arena es normal),
   - guarda una captura en `saves/previews/`.
+
+Además comprueba la cadena de etapas cortas (`FINE_ORDER`): el inicio de cada
+etapa debe cumplir el punto de control que persigue la etapa anterior, y no el
+suyo propio (si no, el agente "ganaría" en el paso 1).
 
 Uso:
     python tools/verify_saves.py
@@ -30,9 +34,22 @@ STAGES: list[tuple[str, str, int]] = [
     # Sub-etapas de la arena (corrección A): misma sala, jefe con menos vida.
     ("arena_hp4", "phase0_whispy_hp4.state", 4),
     ("arena_hp2", "phase0_whispy_hp2.state", 4),
+    ("arena_hp1", "phase0_whispy_hp1.state", 4),
+    # Etapas cortas (tools/make_waypoints.py y make_arena_substates.py).
+    ("spawn_b", "phase3_spawn_b.state", 0),
+    ("spawn_c", "phase3_spawn_c.state", 0),
+    ("poppy", "phase3_poppy.state", 2),
+    ("poppy_hp2", "phase3_poppy_hp2.state", 2),
+    ("poppy_hp1", "phase3_poppy_hp1.state", 2),
+    ("mid_b", "phase2_mid_b.state", 2),
+    ("mid_c", "phase2_mid_c.state", 2),
+    ("door_b", "phase1_door_b.state", 3),
+    ("door_c", "phase1_door_c.state", 3),
 ]
 # Vida esperada del jefe al cargar cada state.
-EXPECTED_BOSS = {"spawn": 0, "mid": 0, "door": 0, "arena": 6, "arena_hp4": 4, "arena_hp2": 2}
+EXPECTED_BOSS = {"spawn": 0, "mid": 0, "door": 0, "arena": 6, "arena_hp4": 4, "arena_hp2": 2,
+                 "arena_hp1": 1, "spawn_b": 0, "spawn_c": 0, "poppy": 3, "poppy_hp2": 2,
+                 "poppy_hp1": 1, "mid_b": 0, "mid_c": 0, "door_b": 0, "door_c": 0}
 # Etapas que deben estar en salas distintas entre sí (las del nivel).
 LEVEL_STAGES = ("spawn", "mid", "door", "arena")
 
@@ -73,6 +90,38 @@ def snapshot(pyboy) -> dict[str, int]:
         "sprite_x": sprite.x,
         "sprite_y": sprite.y,
     }
+
+
+def check_fine_chain(pyboy, saves: pathlib.Path) -> bool:
+    """El inicio de cada etapa corta cumple la meta de la anterior y no la propia."""
+    import sys
+
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+    from src.curriculum.stages import FINE_ORDER, get_stage
+
+    print("\nCadena de etapas cortas (inicio de cada etapa vs. meta de la anterior):")
+    ok = True
+    starts = {}
+    for sid in FINE_ORDER:
+        stage = get_stage(sid)
+        load(pyboy, saves / stage.save_file)
+        pyboy.tick()
+        starts[sid] = snapshot(pyboy)
+    for prev, nxt in zip(FINE_ORDER, FINE_ORDER[1:]):
+        goal = get_stage(prev).goal
+        s_prev, s_next = starts[prev], starts[nxt]
+        if goal.kind == "reach":
+            target = get_stage(goal.target)
+            good = (target.reached(s_next["sala"], s_next["scroll_x"], s_next["scroll_y"])
+                    and not target.reached(s_prev["sala"], s_prev["scroll_x"], s_prev["scroll_y"]))
+        else:
+            # Meta de jefe: la etapa siguiente empieza con el jefe ya bajado a la
+            # meta (o, tras derrotarlo, en la etapa que sigue al combate).
+            good = s_prev["jefe"] > goal.boss_hp_at_most and (
+                s_next["jefe"] == goal.boss_hp_at_most or goal.boss_hp_at_most == 0)
+        ok &= good
+        print(f"  {prev:<12} -> {nxt:<12} meta: {goal.describe():<38} {'OK' if good else 'FALLA'}")
+    return ok
 
 
 def main() -> int:
@@ -162,6 +211,7 @@ def main() -> int:
         if not boss_ok:
             print(f"  AVISO: boss_hp={data['jefe']} inesperado en {stage}")
 
+    ok = check_fine_chain(pyboy, args.saves) and ok
     pyboy.stop(save=False)
 
     print(f"\nCapturas en {args.previews}")

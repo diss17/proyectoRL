@@ -226,7 +226,7 @@ def test_reach_goal_rejects_start_inside_target_room(tmp_path) -> None:
     env.pyboy.memory[HP] = 6
     env.pyboy.memory[ROOM] = 2  # ya está en la sala destino de spawn
 
-    with pytest.raises(ValueError, match="sala destino"):
+    with pytest.raises(ValueError, match="ya está en el destino"):
         env.reset(options={"stage": "spawn"})
     env.close()
 
@@ -456,3 +456,125 @@ def test_boss_hit_reward_is_off_by_default_and_counts_hits(tmp_path) -> None:
     env.pyboy.memory[BOSS_HP] = 4
     _, reward, _, _, _ = env.step(0)
     assert reward == pytest.approx(2.0)
+
+
+def test_new_cell_reward_counts_each_scroll_position_once(tmp_path) -> None:
+    env = make_env(
+        tmp_path, reward={"win": 10.0, "death": -5.0, "damage": -0.5, "new_cell": 0.1}
+    )
+    env.pyboy.memory[HP] = 6
+    env.pyboy.memory[ROOM] = 0
+    env.reset(options={"stage": "spawn"})
+    _, reward, _, _, _ = env.step(0)          # misma posición que al inicio
+    assert reward == pytest.approx(0.0)
+    env.pyboy.memory[0xD051] = 5              # scroll X nuevo
+    _, reward, _, _, _ = env.step(0)
+    assert reward == pytest.approx(0.1)
+    _, reward, _, _, _ = env.step(0)          # ya visitada
+    assert reward == pytest.approx(0.0)
+
+
+# --------------------------------------------------------------------------- #
+# Etapas cortas (puntos de control y combate contra Poppy Bros. Sr.)
+# --------------------------------------------------------------------------- #
+
+def _make_env_fine(tmp_path, **overrides) -> KirbyEnv:
+    from src.curriculum.stages import FINE_ORDER, get_stage
+
+    for stage_id in FINE_ORDER:
+        (tmp_path / get_stage(stage_id).save_file).write_bytes(b"x")
+    return make_env(tmp_path, **overrides)
+
+
+def test_x_checkpoint_wins_only_after_passing_it(tmp_path) -> None:
+    env = _make_env_fine(tmp_path)
+    env.pyboy.memory[HP] = 6
+    env.pyboy.memory[ROOM] = 0
+    env.pyboy.memory[POS_X] = 1
+    env.reset(options={"stage": "spawn_s"})  # meta: sala 0, X >= 33
+
+    env.pyboy.memory[POS_X] = 32
+    _, _, terminated, _, info = env.step(0)
+    assert not terminated and info["won"] is False
+    env.pyboy.memory[POS_X] = 33
+    _, _, terminated, _, info = env.step(0)
+    assert terminated and info["won"] is True
+    env.close()
+
+
+def test_y_checkpoint_counts_climbing(tmp_path) -> None:
+    env = _make_env_fine(tmp_path)
+    env.pyboy.memory[HP] = 6
+    env.pyboy.memory[ROOM] = 3
+    env.pyboy.memory[POS_Y] = 33
+    env.reset(options={"stage": "door_s"})  # meta: sala 3, Y <= 22
+
+    env.pyboy.memory[POS_Y] = 23
+    _, _, terminated, _, _ = env.step(0)
+    assert not terminated
+    env.pyboy.memory[POS_Y] = 22
+    _, _, terminated, _, info = env.step(0)
+    assert terminated and info["won"] is True
+    env.close()
+
+
+def test_checkpoint_rejects_start_already_past_it(tmp_path) -> None:
+    env = _make_env_fine(tmp_path)
+    env.pyboy.memory[HP] = 6
+    env.pyboy.memory[ROOM] = 0
+    env.pyboy.memory[POS_X] = 40
+    with pytest.raises(ValueError, match="ya está en el destino"):
+        env.reset(options={"stage": "spawn_s"})
+    env.close()
+
+
+def test_poppy_boss_goal_is_armed_in_room_2(tmp_path) -> None:
+    env = _make_env_fine(tmp_path)
+    env.pyboy.memory[HP] = 6
+    env.pyboy.memory[ROOM] = 2
+    env.pyboy.memory[BOSS_HP] = 3
+    _, info = env.reset(options={"stage": "poppy"})  # meta: Poppy a 2
+    assert "Poppy" in info["goal"]
+
+    env.pyboy.memory[BOSS_HP] = 2
+    _, _, terminated, _, info = env.step(0)
+    assert terminated and info["won"] is True
+    env.close()
+
+
+def test_poppy_hit_does_not_win_whispy_goal(tmp_path) -> None:
+    # En un episodio del nivel completo, derrotar a Poppy no es ganar.
+    env = _make_env_fine(tmp_path)
+    env.pyboy.memory[HP] = 6
+    env.pyboy.memory[ROOM] = 2
+    env.pyboy.memory[BOSS_HP] = 3
+    env.reset(options={"stage": "poppy", "goal": "boss"})
+    env.pyboy.memory[BOSS_HP] = 0
+    _, _, terminated, _, info = env.step(0)
+    assert not info["won"]
+    env.close()
+
+
+def test_stage_max_steps_caps_only_local_goal_episodes(tmp_path) -> None:
+    env = _make_env_fine(tmp_path, max_steps_per_episode=10, stage_max_steps=2)
+    env.pyboy.memory[HP] = 6
+    env.pyboy.memory[ROOM] = 0
+    env.pyboy.memory[POS_X] = 1
+    env.reset(options={"stage": "spawn_s"})
+    env.step(0)
+    _, _, _, truncated, _ = env.step(0)
+    assert truncated  # etapa corta: tope de 2 pasos
+
+    env.reset(options={"stage": "spawn", "goal": "boss"})
+    env.step(0)
+    _, _, _, truncated, _ = env.step(0)
+    assert not truncated  # nivel completo: tope general
+    env.close()
+
+
+def test_step_cost_is_added_every_step() -> None:
+    from src.env.rewards import RewardConfig, compute_reward
+
+    cfg = RewardConfig(step=-0.01)
+    assert compute_reward(cfg) == pytest.approx(-0.01)
+    assert compute_reward(cfg, won=True) == pytest.approx(9.99)

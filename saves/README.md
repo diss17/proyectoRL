@@ -27,6 +27,29 @@ arena`) y el **reverse** (`arena → door → mid → spawn`).
 > Valores de HP y vidas re-verificados el 2026-12-13: las cuatro etapas del nivel
 > empiezan con hp = 6 y 5 vidas.
 
+### Etapas cortas (ronda de pruebas 2, 2026-12-13)
+
+Diez save states más parten el nivel en 16 etapas (`forward_fine` /
+`reverse_fine` en `src/curriculum/stages.py`). Todos se generaron **jugando**:
+
+| Archivo | Etapa | Sala | Punto de control | Cómo se generó |
+|---|---|---|---|---|
+| `phase3_spawn_b.state` | `spawn_b` | 0 | X >= 33 | `make_waypoints.py`, seed 1 |
+| `phase3_spawn_c.state` | `spawn_c` | 0 | X >= 67 | ídem |
+| `phase3_poppy.state` | `poppy` | 2 | Poppy Bros. Sr. con 3 de vida | ídem, `--entry --wait-boss 3` |
+| `phase3_poppy_hp2.state` | `poppy_hp2` | 2 | Poppy con 2 | `make_arena_substates.py --room 2`, seed 0 |
+| `phase3_poppy_hp1.state` | `poppy_hp1` | 2 | Poppy con 1 | ídem |
+| `phase2_mid_b.state` | `mid_b` | 2 | X >= 34 | `make_waypoints.py`, seed 0 |
+| `phase2_mid_c.state` | `mid_c` | 2 | X >= 54 | ídem |
+| `phase1_door_b.state` | `door_b` | 3 | Y <= 22 (el árbol se sube) | `make_waypoints.py --axis y`, seed 0 |
+| `phase1_door_c.state` | `door_c` | 3 | Y <= 11 | ídem |
+| `phase0_whispy_hp1.state` | `arena_hp1` | 4 | Whispy con 1 | `make_arena_substates.py --targets 4 2 1 --seed 2` |
+
+Todos empiezan con Kirby en hp 6 y 5 vidas, salvo `phase0_whispy_hp1.state`
+(hp 4 al cargar): con 6 semillas distintas Kirby siempre recibió un golpe antes
+de bajar a Whispy a 1. `python tools/verify_saves.py` comprueba además que el
+inicio de cada etapa cumple la meta de la anterior y no la propia.
+
 ### Sub-etapas de la arena (corrección A)
 
 `phase0_whispy_hp4.state` y `phase0_whispy_hp2.state` dividen la pelea contra

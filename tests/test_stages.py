@@ -76,3 +76,25 @@ def test_describe_sequence_mentions_goals() -> None:
     text = describe_sequence(build_sequence("reverse"))
     assert "Arena de Whispy" in text
     assert "derrotar al jefe" in text
+
+
+def test_fine_order_is_a_chain_and_reverse_mirrors_it() -> None:
+    from src.curriculum.stages import FINE_ORDER
+
+    assert len(FINE_ORDER) == 16 and len(set(FINE_ORDER)) == 16
+    assert build_sequence("reverse_fine") == list(reversed(FINE_ORDER))
+    # Cada meta 'reach' apunta a la sala donde empieza la etapa siguiente.
+    for prev, nxt in zip(FINE_ORDER, FINE_ORDER[1:]):
+        goal = get_stage(prev).goal
+        if goal.kind == "reach":
+            assert get_stage(goal.target).room_id == get_stage(nxt).room_id
+    assert get_stage(FINE_ORDER[-1]).goal == BOSS_GOAL
+
+
+def test_checkpoint_reached_semantics() -> None:
+    assert get_stage("spawn_b").reached(0, 33, 1)
+    assert not get_stage("spawn_b").reached(0, 32, 1)
+    assert not get_stage("spawn_b").reached(2, 50, 1)  # otra sala
+    assert get_stage("door_b").reached(3, 1, 22)
+    assert not get_stage("door_b").reached(3, 1, 23)
+    assert get_stage("mid").reached(2, 0, 0)  # sin punto de control: basta la sala

@@ -1,0 +1,29 @@
+# RONDA DE PRUEBAS (2026-12-13). No es parte del experimento principal.
+# Pregunta: reverse con +0.1 por posición nueva, umbral 50 % y tope de 120k frames por etapa
+# Todas: semilla 0, 1M frames, misma base (base.yaml: +1 por golpe, train_freq 1,
+# epsilon_end 0.1), ε decae en 250k (no 500k) para ver aprendizaje en 1M.
+# Ver docs/registro_preparacion.md §9.
+defaults: base.yaml
+
+env:
+  reward:
+    new_cell: 0.1
+
+agent:
+  epsilon_decay_frames: 250000
+  epsilon_stage_decay_frames: 60000
+
+curriculum:
+  enabled: true
+  order: "reverse"
+  frames: 750000
+  consolidation_frames: 250000
+  threshold: 0.5                # 0.85 -> 0.5
+  max_frames_per_stage: 120000  # si no llega al umbral, avanza igual
+  replay_prob: 0.20
+
+train:
+  total_frames: 1000000
+  eval_every_frames: 125000
+  final_eval_episodes: 30
+  run_name: "probe_reverse_cells"

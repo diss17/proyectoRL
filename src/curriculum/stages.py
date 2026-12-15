@@ -26,7 +26,9 @@ class Goal:
     - ``reach``: llegar a la sala de la etapa `target`. Con ``defeat_boss``,
       además hay que derrotar al jefe que aparece en esa sala (mini-jefe).
     - ``boss``:  derrotar al jefe final. Con ``boss_hp_at_most = k > 0`` la meta
-      es bajarle la vida al jefe hasta ``k`` (sub-etapas de la arena).
+      es bajarle la vida al jefe hasta ``k`` (sub-etapas de la arena). Con
+      ``target`` el jefe es el de la sala de esa etapa (p. ej. ``poppy`` para
+      Poppy Bros. Sr.); sin ``target`` es Whispy Woods, en la arena.
     """
 
     kind: str
@@ -44,9 +46,10 @@ class Goal:
 
     def describe(self, stage_names: dict[str, str] | None = None) -> str:
         if self.kind == "boss":
+            boss = "al jefe" if not self.target else f"al jefe de {(stage_names or {}).get(self.target, self.target)}"
             if self.boss_hp_at_most > 0:
-                return f"bajar al jefe a {self.boss_hp_at_most} de vida"
-            return "derrotar al jefe"
+                return f"bajar {boss} a {self.boss_hp_at_most} de vida"
+            return f"derrotar {boss}"
         name = (stage_names or {}).get(self.target or "", self.target)
         if self.defeat_boss:
             return f"llegar a {name} y derrotar al mini-jefe"
@@ -64,6 +67,25 @@ class Stage:
     description: str
     room_id: int | None
     goal: Goal
+    # Punto de control de una etapa que empieza a mitad de una sala (etapas
+    # cortas, ver tools/make_waypoints.py). Llegar a esta etapa exige estar en
+    # su sala y además haber pasado esa coordenada de scroll:
+    #   ("x", v) -> pos_x >= v (tramos horizontales)
+    #   ("y", v) -> pos_y <= v (el árbol se sube: Y disminuye)
+    checkpoint: tuple[str, int] | None = None
+
+    def reached(self, room: int | None, pos_x: int | None, pos_y: int | None,
+                room_id: int | None = None) -> bool:
+        """¿La posición cuenta como haber llegado al inicio de esta etapa?"""
+        target_room = self.room_id if room_id is None else room_id
+        if room is None or room != target_room:
+            return False
+        if self.checkpoint is None:
+            return True
+        axis, value = self.checkpoint
+        if axis == "x":
+            return pos_x is not None and pos_x >= value
+        return pos_y is not None and pos_y <= value
 
     def path(self, saves_dir: str | Path) -> Path:
         return Path(saves_dir) / self.save_file
@@ -135,12 +157,85 @@ STAGES: dict[str, Stage] = {
     ),
 }
 
+# Etapas cortas (decidido por Tomás tras la ronda de pruebas, 2026-12-13; ver
+# docs/registro_preparacion.md §10). `spawn`, `mid` y `door` se parten en
+# tercios con save states generados por tools/make_waypoints.py; el combate
+# contra Poppy Bros. Sr. (3 de vida) se parte en un golpe por etapa con
+# tools/make_arena_substates.py, y la arena suma `arena_hp1` (idea de la rama
+# avance-3). Cada etapa termina donde empieza la siguiente, así que forward y
+# reverse siguen difiriendo solo en el orden. Los puntos de control son las
+# coordenadas de scroll de cada save state (las imprime make_waypoints.py).
+def _short(stage_id: str, name: str, save_file: str, description: str, room_id: int,
+           goal: Goal, checkpoint: tuple[str, int] | None = None) -> Stage:
+    return Stage(stage_id, name, save_file, description, room_id, goal, checkpoint)
+
+
+STAGES.update({
+    "spawn_s": _short("spawn_s", "Spawn, primer tercio", "phase3_spawn.state",
+                      "Inicio del nivel hasta el primer punto de control.", 0,
+                      Goal("reach", "spawn_b")),
+    "spawn_b": _short("spawn_b", "Spawn, segundo tercio", "phase3_spawn_b.state",
+                      "Tramo exterior 1, scroll X = 33.", 0,
+                      Goal("reach", "spawn_c"), ("x", 33)),
+    "spawn_c": _short("spawn_c", "Spawn, último tercio", "phase3_spawn_c.state",
+                      "Tramo exterior 1, scroll X = 67, hasta la sala de Poppy Bros. Sr.", 0,
+                      Goal("reach", "poppy"), ("x", 67)),
+    "poppy": _short("poppy", "Poppy Bros. Sr.", "phase3_poppy.state",
+                    "Inicio del combate contra Poppy Bros. Sr. (3 de vida).", 2,
+                    Goal("boss", "poppy", boss_hp_at_most=2)),
+    "poppy_hp2": _short("poppy_hp2", "Poppy Bros. Sr. a 2", "phase3_poppy_hp2.state",
+                        "Poppy Bros. Sr. con 2 de 3.", 2,
+                        Goal("boss", "poppy", boss_hp_at_most=1)),
+    "poppy_hp1": _short("poppy_hp1", "Poppy Bros. Sr. a 1", "phase3_poppy_hp1.state",
+                        "Poppy Bros. Sr. con 1 de 3.", 2,
+                        Goal("boss", "poppy")),
+    "mid_s": _short("mid_s", "Sección media, primer tercio", "phase2_mid.state",
+                    "Tramo exterior 2, tras derrotar a Poppy Bros. Sr.", 2,
+                    Goal("reach", "mid_b")),
+    "mid_b": _short("mid_b", "Sección media, segundo tercio", "phase2_mid_b.state",
+                    "Tramo exterior 2, scroll X = 34.", 2,
+                    Goal("reach", "mid_c"), ("x", 34)),
+    "mid_c": _short("mid_c", "Sección media, último tercio", "phase2_mid_c.state",
+                    "Tramo exterior 2, scroll X = 54, hasta el árbol.", 2,
+                    Goal("reach", "door"), ("x", 54)),
+    "door_s": _short("door_s", "Árbol, primer tercio", "phase1_door.state",
+                     "Entrada del árbol (abajo).", 3,
+                     Goal("reach", "door_b")),
+    "door_b": _short("door_b", "Árbol, segundo tercio", "phase1_door_b.state",
+                     "Subida del árbol, scroll Y = 22.", 3,
+                     Goal("reach", "door_c"), ("y", 22)),
+    "door_c": _short("door_c", "Árbol, último tercio", "phase1_door_c.state",
+                     "Subida del árbol, scroll Y = 11, hasta la arena.", 3,
+                     Goal("reach", "arena"), ("y", 11)),
+    "arena_f": _short("arena_f", "Arena de Whispy (6 a 4)", "phase0_whispy.state",
+                      "Inicio de la pelea: Whispy Woods con 6 de vida.", 4,
+                      Goal("boss", boss_hp_at_most=4)),
+    "arena_hp4_f": _short("arena_hp4_f", "Whispy a 4 (4 a 2)", "phase0_whispy_hp4.state",
+                          "Whispy Woods con 4 de 6.", 4,
+                          Goal("boss", boss_hp_at_most=2)),
+    "arena_hp2_f": _short("arena_hp2_f", "Whispy a 2 (2 a 1)", "phase0_whispy_hp2.state",
+                          "Whispy Woods con 2 de 6.", 4,
+                          Goal("boss", boss_hp_at_most=1)),
+    "arena_hp1": _short("arena_hp1", "Whispy a 1", "phase0_whispy_hp1.state",
+                        "Whispy Woods con 1 de 6 (Kirby empieza con 4 de vida).", 4,
+                        BOSS_GOAL),
+})
+
 # Orden natural del nivel, de inicio a meta.
 LEVEL_ORDER: tuple[str, ...] = ("spawn", "mid", "door", "arena", "arena_hp4", "arena_hp2")
+
+# Mismo nivel en 16 etapas cortas.
+FINE_ORDER: tuple[str, ...] = (
+    "spawn_s", "spawn_b", "spawn_c", "poppy", "poppy_hp2", "poppy_hp1",
+    "mid_s", "mid_b", "mid_c", "door_s", "door_b", "door_c",
+    "arena_f", "arena_hp4_f", "arena_hp2_f", "arena_hp1",
+)
 
 SEQUENCES: dict[str, tuple[str, ...]] = {
     "forward": LEVEL_ORDER,
     "reverse": tuple(reversed(LEVEL_ORDER)),
+    "forward_fine": FINE_ORDER,
+    "reverse_fine": tuple(reversed(FINE_ORDER)),
 }
 
 

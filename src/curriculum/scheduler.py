@@ -27,6 +27,7 @@ class CurriculumScheduler:
         epsilon_gate: float = 0.10,
         min_episodes_per_stage: int | None = None,
         fixed_frames_per_stage: int | None = None,
+        max_frames_per_stage: int | None = None,
     ) -> None:
         if len(sequence) < 1:
             raise ValueError("La secuencia debe tener al menos una etapa")
@@ -42,6 +43,9 @@ class CurriculumScheduler:
             self.window if min_episodes_per_stage is None else int(min_episodes_per_stage)
         )
         self.fixed_frames_per_stage = fixed_frames_per_stage
+        # Tope por etapa en modo adaptativo: si se agota sin alcanzar el umbral,
+        # se avanza igual (para que el currículo recorra toda la secuencia).
+        self.max_frames_per_stage = max_frames_per_stage
         self.adaptive = threshold is not None
 
         self.position = 0
@@ -133,7 +137,12 @@ class CurriculumScheduler:
         if not self.adaptive:
             return False
 
-        return self.is_window_full(stage) and self.win_rate(stage) >= float(self.threshold)
+        if self.is_window_full(stage) and self.win_rate(stage) >= float(self.threshold):
+            return True
+        return (
+            self.max_frames_per_stage is not None
+            and self.stage_frames[stage] >= self.max_frames_per_stage
+        )
 
     def maybe_advance(self) -> str | None:
         """Avanza de posición si corresponde. Devuelve la nueva etapa o None."""
@@ -141,8 +150,16 @@ class CurriculumScheduler:
             return None
 
         stage = self.current_stage
-        if self.adaptive:
+        if self.adaptive and not (
+            self.max_frames_per_stage is not None
+            and self.stage_frames[stage] >= self.max_frames_per_stage
+            and not (self.is_window_full(stage) and self.win_rate(stage) >= float(self.threshold))
+        ):
             criterion = f"win_rate={self.win_rate(stage):.2%}"
+        elif self.adaptive:
+            criterion = (
+                f"tope frames={self.stage_frames[stage]} (win_rate={self.win_rate(stage):.2%})"
+            )
         else:
             criterion = f"frames={self.stage_frames[stage]}"
 
@@ -172,6 +189,7 @@ class CurriculumScheduler:
             "epsilon_gate": self.epsilon_gate,
             "min_episodes": self.min_episodes,
             "fixed_frames_per_stage": self.fixed_frames_per_stage,
+            "max_frames_per_stage": self.max_frames_per_stage,
             "position": self.position,
             "history": {s: list(h) for s, h in self._history.items()},
             "stage_episodes": dict(self.stage_episodes),
@@ -189,6 +207,7 @@ class CurriculumScheduler:
         self.epsilon_gate = float(state["epsilon_gate"])
         self.min_episodes = int(state["min_episodes"])
         self.fixed_frames_per_stage = state["fixed_frames_per_stage"]
+        self.max_frames_per_stage = state.get("max_frames_per_stage")
         self.adaptive = self.threshold is not None
         self.position = int(state["position"])
         self._history = {
@@ -226,4 +245,5 @@ def build_scheduler(cfg: dict[str, Any], sequence: Sequence[str]) -> CurriculumS
         epsilon_gate=cfg.get("epsilon_gate", 0.10),
         min_episodes_per_stage=cfg.get("min_episodes_per_stage"),
         fixed_frames_per_stage=cfg.get("fixed_frames_per_stage"),
+        max_frames_per_stage=cfg.get("max_frames_per_stage"),
     )
