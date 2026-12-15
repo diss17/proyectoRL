@@ -499,22 +499,26 @@ episodios). Los retornos de evaluación quedan entre 0 y 2: el agente casi no
 avanza desde el inicio del nivel.
 
 **Por etapa** (mejor tasa en 50 episodios seguidos con ε ≤ 0,1; promedio de 3
-semillas; "–" = la etapa no recibió episodios con ε ≤ 0,1):
+semillas; "–" = la etapa no recibió episodios con ε ≤ 0,1). Corregido el
+14-12: la primera versión de esta tabla usaba otro cálculo; estas cifras usan
+exactamente la misma métrica que la tabla de §12:
 
 | Etapa | Forward | Reverse |
 |---|---|---|
-| spawn_s / spawn_b / spawn_c | 0 % / 1 % / 4 % | – / – / 0 % |
-| poppy / poppy_hp2 / poppy_hp1 | 34 % / 48 % / 56 % | 28 % / 17 % / 18 % |
-| mid_s / mid_b / mid_c | 0 % / 10 % / 34 % | 9 % / 7 % / 7 % |
-| door_s / door_b / door_c | 0 % / 1 % / 3 % | 8 % / 1 % / 1 % |
-| arena_f | 5 % | 5 % |
-| arena_hp4_f / arena_hp2_f / arena_hp1 | – / – / – | 13 % / 36 % / 18 % |
+| spawn_s / spawn_b / spawn_c | 0 % / 1 % / 3 % | – / – / 0 % |
+| poppy / poppy_hp2 / poppy_hp1 | 33 % / 47 % / 51 % | 19 % / 14 % / 17 % |
+| mid_s / mid_b / mid_c | 0 % / 6 % / 23 % | 5 % / 4 % / 4 % |
+| door_s / door_b / door_c | 0 % / 1 % / 1 % | 5 % / 1 % / 1 % |
+| arena_f | 4 % | 5 % |
+| arena_hp4_f / arena_hp2_f / arena_hp1 | – / – / – | 13 % / 36 % / 13 % |
 
 - Ninguno de los dos currículos completó sus 16 etapas con ε bajo: forward no
   llegó a entrenar las tres últimas de Whispy y reverse las dos primeras de
-  spawn. Casi todas las etapas avanzaron por tope de frames, no por umbral.
+  spawn. Casi todas las etapas avanzaron por tope de frames, no por umbral:
+  según las transiciones guardadas en `last.pt`, solo 1 de 76 avances fue por
+  umbral (`fine_forward_s0`, `poppy_hp1`, 60 %).
 - Lo que se aprende son los combates (Poppy, final de Whispy) y `mid_c`. La
-  navegación (spawn, árbol) queda entre 0 y 8 %.
+  navegación (spawn, árbol) queda entre 0 y 5 %.
 - En las etapas que ambos entrenaron, forward supera a reverse en las de
   Poppy y en `mid_c`; reverse supera a forward en `mid_s` y `door_s`. Con 3
   semillas y 100k frames por etapa estas diferencias son indicativas, no
@@ -568,23 +572,24 @@ Mejor % de victorias por etapa (50 episodios seguidos con ε ≤ 0,1), semillas
 |---|---|---|---|---|
 | spawn_s | 18/20/0 → 13 % | 68/2/12 → 27 % | 0 % | – |
 | spawn_b | 24/28/32 → 28 % | 4/2/40 → 15 % | 1 % | – |
-| spawn_c | 14/22/16 → 17 % | 50/56/4 → 37 % | 4 % | 0 % |
-| poppy | 64/52/58 → 58 % | 14/58/46 → 39 % | 34 % | 28 % |
-| poppy_hp2 | 58/56/64 → 59 % | 12/26/44 → 27 % | 48 % | 17 % |
-| poppy_hp1 | 72/64/66 → 67 % | 18/24/34 → 25 % | 56 % | 18 % |
-| mid_s | 56/52/22 → 43 % | 52/64/84 → 67 % | 0 % | 9 % |
-| mid_b | 88/88/62 → 79 % | 86/86/100 → 91 % | 10 % | 7 % |
-| mid_c | 22/50/66 → 46 % | 62/62/52 → 59 % | 34 % | 7 % |
-| door_s | 0/0/50 → 17 % | 24/22/50 → 32 % | 0 % | 8 % |
+| spawn_c | 14/22/16 → 17 % | 50/56/4 → 37 % | 3 % | 0 % |
+| poppy | 64/52/58 → 58 % | 14/58/46 → 39 % | 33 % | 19 % |
+| poppy_hp2 | 58/56/64 → 59 % | 12/26/44 → 27 % | 47 % | 14 % |
+| poppy_hp1 | 72/64/66 → 67 % | 18/24/34 → 25 % | 51 % | 17 % |
+| mid_s | 56/52/22 → 43 % | 52/64/84 → 67 % | 0 % | 5 % |
+| mid_b | 88/88/62 → 79 % | 86/86/100 → 91 % | 6 % | 4 % |
+| mid_c | 22/50/66 → 46 % | 62/62/52 → 59 % | 23 % | 4 % |
+| door_s | 0/0/50 → 17 % | 24/22/50 → 32 % | 0 % | 5 % |
 | door_b | 18/44/2 → 21 % | 50/40/50 → 47 % | 1 % | 1 % |
-| door_c | 24/50/6 → 27 % | 50/14/12 → 25 % | 3 % | 1 % |
-| arena_f | 14/24/12 → 17 % | 20/16/10 → 15 % | 5 % | 5 % |
+| door_c | 24/50/6 → 27 % | 50/14/12 → 25 % | 1 % | 1 % |
+| arena_f | 14/24/12 → 17 % | 20/16/10 → 15 % | 4 % | 5 % |
 | arena_hp4_f | 10/10/12 → 11 % | 16/12/8 → 12 % | – | 13 % |
 | arena_hp2_f | 38/44/46 → 43 % | 56/58/38 → 51 % | – | 36 % |
-| arena_hp1 | –/14/28 → 21 % | 34/40/26 → 33 % | – | 18 % |
+| arena_hp1 | –/14/28 → 21 % | 34/40/26 → 33 % | – | 13 % |
 
 - La recompensa de progreso resolvió en buena parte la navegación: spawn, mid
-  y el árbol pasan de 0–8 % a 13–91 %. Los dos currículos entrenaron ahora las
+  y el árbol pasan de 0–23 % a 13–91 %. 36 de 89 avances de etapa fueron por
+  umbral (en `fine_*`, 1 de 76). Los dos currículos entrenaron ahora las
   16 etapas.
 - Reverse supera a forward en mid, el árbol y Whispy; forward supera a
   reverse en Poppy y `spawn_b`.
