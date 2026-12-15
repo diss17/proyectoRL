@@ -1,7 +1,9 @@
 # Guía: entrenar en el servidor por SSH
 
-Pasos para lanzar las 15 corridas del experimento principal (control, forward y
-reverse × semillas 0 a 4, 4M frames cada una) en un servidor Linux remoto. Los cambios y
+Pasos para lanzar las corridas en un servidor Linux remoto. Por defecto,
+`launch_runs.sh` lanza el experimento 2: 9 corridas (`prog_control`,
+`prog_forward` y `prog_reverse` × semillas 0 a 2, 6M frames cada una). El
+experimento 1 se lanza con `--groups "fine_control fine_forward fine_reverse"`. Los cambios y
 decisiones que llevaron a esta guía están en
 [`registro_preparacion.md`](registro_preparacion.md).
 
@@ -10,7 +12,7 @@ decisiones que llevaron a esta guía están en
 Ubuntu, 20 núcleos, 62 GB de RAM, GPU NVIDIA RTX 4080 (16 GB, driver 580 /
 CUDA 13.0), Python 3.10 del sistema (solo existe `python3`, no `python`). Los
 scripts detectan esto solos: usan la GPU (`device: auto`) y lanzan 9
-corridas a la vez (las 6 restantes entran a medida que terminan las primeras) (20 núcleos / 2 por corrida, con tope 9; ~2 GB de RAM y
+corridas a la vez (20 núcleos / 2 por corrida, con tope 9; ~2 GB de RAM y
 ~0,5 GB de GPU cada una).
 
 ## 0. Qué hace cada script
@@ -117,7 +119,7 @@ Ya puedes cerrar la sesión SSH: las corridas siguen en `tmux`.
   primero), así lo que termine antes es una comparación pareada completa.
 - Cada corrida escribe en `results/<grupo>_s<semilla>/` y su salida de consola
   en `results/logs/<grupo>_s<semilla>.log`.
-- Se puede lanzar solo una parte: `--groups "reverse" --seeds "0 1"`.
+- Se puede lanzar solo una parte: `--groups "prog_reverse" --seeds "0 1"`.
 
 ## 5. Seguimiento
 
@@ -184,7 +186,7 @@ Dentro de cada corrida:
 ## 8. Opciones útiles de `src.train`
 
 ```bash
-python -m src.train --config configs/reverse.yaml --seed 0 \
+python -m src.train --config configs/prog_reverse.yaml --seed 0 \
     --resume auto \                 # o la ruta a un checkpoint
     --threads 4 \                   # hilos de PyTorch
     --device cuda \                 # si el servidor tiene GPU

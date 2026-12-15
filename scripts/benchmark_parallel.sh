@@ -21,7 +21,7 @@ for n in $LEVELS; do
   threads=$(( NPROC / n )); (( threads < 1 )) && threads=1
   pids=()
   for i in $(seq 1 "$n"); do
-    python -u -m src.train --config configs/control.yaml --seed "$i" --out-dir "$OUT/n$n" \
+    python -u -m src.train --config configs/prog_control.yaml --seed "$i" --out-dir "$OUT/n$n" \
       --run-name bench --threads "$threads" --total-frames "$FRAMES" \
       --set train.eval_every_frames=100000000 --set train.final_eval_episodes=0 \
       --set train.log_every_episodes=1 > "$OUT/n${n}_$i.log" 2>&1 &

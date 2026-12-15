@@ -28,7 +28,7 @@ SMALL=(--total-frames 30000
 fail() { printf '\nSMOKE TEST FALLÓ: %s\n' "$*" >&2; exit 1; }
 
 echo "== 1. Una corrida corta por grupo =="
-for g in control forward reverse; do
+for g in prog_control prog_forward prog_reverse; do
   echo "-- $g"
   python -u -m src.train --config "configs/$g.yaml" --seed 0 --out-dir "$OUT" \
     --run-name "smoke_$g" --threads "$NPROC" "${SMALL[@]}" > "$OUT/logs/smoke_$g.log" 2>&1 \
@@ -41,7 +41,7 @@ done
 
 echo
 echo "== 2. Reanudación tras un corte =="
-RES=(python -u -m src.train --config configs/reverse.yaml --seed 0 --out-dir "$OUT"
+RES=(python -u -m src.train --config configs/prog_reverse.yaml --seed 0 --out-dir "$OUT"
      --run-name smoke_resume --threads "$NPROC" "${SMALL[@]}" --total-frames 60000
      --resume auto)
 # Primer intento: se corta con SIGTERM a los 60 s (simula perder la sesión).

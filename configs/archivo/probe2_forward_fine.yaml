@@ -1,15 +1,14 @@
 # RONDA DE PRUEBAS 2 (2026-12-13): etapas cortas. No es parte del experimento principal.
-# Pregunta: reverse en 16 etapas + costo -0,01 por paso y timeout terminal (idea avance-3)
+# Pregunta: currículo directo en 16 etapas cortas
 # Todas: 2M frames, episodios de etapa de 500 pasos, +0.1 por posición nueva, umbral 50 % con tope de 100k frames
 # por etapa, ε decae en 250k, evaluación del nivel completo con ε = 0,05
 # (diagnóstico; la métrica oficial sigue siendo greedy). Ver docs/registro_preparacion.md §10.
-defaults: base.yaml
+defaults: ../base.yaml
 
 env:
   stage_max_steps: 500          # episodios de etapa corta: 500 pasos (nivel completo: 4000)
   reward:
     new_cell: 0.1
-    step: -0.01
 
 agent:
   epsilon_decay_frames: 250000
@@ -17,7 +16,7 @@ agent:
 
 curriculum:
   enabled: true
-  order: "reverse_fine"
+  order: "forward_fine"
   frames: 1600000
   consolidation_frames: 400000
   threshold: 0.5                # 0.85 -> 0.5
@@ -29,5 +28,4 @@ train:
   eval_every_frames: 250000
   eval_epsilon: 0.05
   final_eval_episodes: 30
-  timeout_terminal: true
-  run_name: "probe2_reverse_fine_step"
+  run_name: "probe2_forward_fine"

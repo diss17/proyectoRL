@@ -1,6 +1,6 @@
 # ABLACIÓN: reverse curriculum adaptativo sin muestreo mixto.
 # Aísla el aporte del anti-olvido (replay_prob = 0).
-defaults: ../base.yaml
+defaults: ../../base.yaml
 
 curriculum:
   enabled: true

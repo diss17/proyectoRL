@@ -18,7 +18,7 @@
 # segundo avance: la etapa `arena` ahora tiene como meta bajar a Whispy a 4 de
 # vida y el timeout vale -5. Para reproducirlo tal cual, usar el commit ee8ebae.
 # La validación de la corrección está en configs/arena_ladder.yaml.
-defaults: base.yaml
+defaults: ../base.yaml
 
 env:
   max_steps_per_episode: 1500

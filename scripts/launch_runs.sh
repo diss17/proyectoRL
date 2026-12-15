@@ -7,23 +7,24 @@
 # Por eso, ante cualquier problema, basta con volver a ejecutar este script.
 #
 # Uso (desde la raíz del repo):
-#   bash scripts/launch_runs.sh                       # 15 corridas (3 grupos x 5 semillas); paralelo automático
+#   bash scripts/launch_runs.sh                       # experimento 2: 9 corridas (prog_* x 3 semillas); paralelo automático
 #                                                     # (las 9 a la vez si hay GPU y >= 18 núcleos)
+#   bash scripts/launch_runs.sh --groups "fine_control fine_forward fine_reverse"   # experimento 1
 #   bash scripts/launch_runs.sh --parallel 2
-#   bash scripts/launch_runs.sh --groups "reverse" --seeds "0"
+#   bash scripts/launch_runs.sh --groups "prog_reverse" --seeds "0"
 #   bash scripts/launch_runs.sh --dry-run             # muestra el plan sin lanzar
 #
 # Seguimiento:
 #   bash scripts/status.sh                 # tabla de avance
 #   tmux attach -t kirby                   # ver las ventanas (salir: Ctrl+b y luego d)
-#   tail -f results/logs/reverse_s0.log
+#   tail -f results/logs/prog_reverse_s0.log
 # Detener todo guardando checkpoint:  bash scripts/stop_runs.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PARALLEL=auto
-GROUPS_LIST="control forward reverse"
-SEEDS="0 1 2 3 4"   # 5 semillas (2026-12-13)
+GROUPS_LIST="prog_control prog_forward prog_reverse"   # experimento 2 (configs/prog_*.yaml)
+SEEDS="0 1 2"
 SESSION=kirby
 THREADS=""
 DEVICE=""
