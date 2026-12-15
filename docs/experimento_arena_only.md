@@ -1,6 +1,6 @@
 # Experimento preliminar: DDQN solo en la arena (segundo avance)
 
-> Fecha: 2026-11-08 · Config: [`configs/arena_only.yaml`](../configs/arena_only.yaml) ·
+> Fecha: 2026-11-08 · Config: [`configs/archivo/arena_only.yaml`](../configs/archivo/arena_only.yaml) ·
 > Resultados: `results/arena_only_s0/` (no versionado; ver `.gitignore`)
 >
 > **No forma parte del experimento principal** (control vs. forward vs. reverse).
@@ -49,7 +49,7 @@ siendo full-level: los grupos del experimento principal no cambian.
 Reproducir:
 
 ```powershell
-python -m src.train --config configs/arena_only.yaml --seed 0
+python -m src.train --config configs/archivo/arena_only.yaml --seed 0
 python tools/plot_run.py results/arena_only_s0
 ```
 

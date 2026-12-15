@@ -87,7 +87,7 @@ Implementación:
   `kirby_env.py` gana cuando `boss_hp ≤ k` después de haber visto al jefe.
 - La validación de inicio falla si el jefe ya empieza en o bajo la meta.
 - `configs/base.yaml`: `room_ids` de las sub-etapas (sala 4).
-- `configs/arena_only.yaml` ya no reproduce el segundo avance (la etapa
+- `configs/archivo/arena_only.yaml` ya no reproduce el segundo avance (la etapa
   `arena` cambió de meta y el timeout de valor): para reproducirlo, commit `ee8ebae`.
 
 ### D2. Validación de la corrección (resultados en §5)
@@ -215,7 +215,7 @@ igual para los 3 grupos:
 Corridas cortas en la nube (4 núcleos, ~600 fps con una corrida y ~400 fps
 por corrida con dos a la vez), semilla 0. Currículo inverso solo dentro de la
 arena (`arena_hp2 → arena_hp4 → arena`), config
-[`configs/arena_ladder.yaml`](../configs/arena_ladder.yaml): ε decae en 150k,
+[`configs/archivo/arena_ladder.yaml`](../configs/archivo/arena_ladder.yaml): ε decae en 150k,
 para avanzar se pide 60 % en 20 episodios con ε ≤ 0,3, tope de 1500 pasos. Se
 evalúa la pelea completa (Whispy desde 6) cada 25k frames.
 

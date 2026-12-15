@@ -1,6 +1,6 @@
 # Reverse curriculum: arena -> puerta -> media -> spawn, con consolidación final.
 # Mismo criterio de transición, mismo muestreo mixto y mismo presupuesto que forward.
-defaults: base.yaml
+defaults: ../base.yaml
 
 curriculum:
   enabled: true

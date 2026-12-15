@@ -1,115 +1,85 @@
-# Forward vs. Reverse Curriculum — Kirby's Dream Land
+# Currículo forward vs. reverse en Kirby's Dream Land
 
-Comparación experimental entre **curriculum learning directo (forward)** y
-**reverse curriculum generation** sobre DDQN en Kirby's Dream Land (Game Boy,
-1992), emulado con **PyBoy**. La tarea objetivo es superar Green Greens completo
-y derrotar a Whispy Woods.
+Proyecto semestral de Aprendizaje por Refuerzo: Tomás Cárdenas, Daniel Soto y Franco Ponce.
 
-> Contexto, hipótesis, diseño experimental y planificación: [`PROYECTO_RL.md`](PROYECTO_RL.md)
+Este proyecto compara tres formas de entrenar un agente **DDQN** para superar
+Green Greens, el primer nivel de *Kirby's Dream Land* (Game Boy, 1992),
+emulado con **PyBoy**:
+
+| Grupo | Cómo entrena |
+|---|---|
+| `control` | Siempre el nivel completo, sin currículo |
+| `forward` | 16 etapas cortas, desde el inicio del nivel hacia el jefe, y luego consolidación en el nivel completo |
+| `reverse` | Las mismas 16 etapas en orden inverso, del jefe hacia el inicio (Florensa et al., 2017), y luego consolidación |
+
+La propuesta original (hipótesis, diseño inicial y planificación) está en
+[`PROYECTO_RL.md`](PROYECTO_RL.md). Cada cambio posterior está registrado con
+su motivo en [`docs/registro_preparacion.md`](docs/registro_preparacion.md).
 
 ---
 
-## Estado del repositorio
+## Resultados
 
-| Componente | Estado |
-|---|---|
-| Diseño experimental (3 grupos × 5 semillas, 4M frames) | ✅ |
-| Etapas por ID + secuencias forward/reverse | ✅ |
-| Scheduler por secuencia (85 %, ventana 50, ε ≤ 0.1) | ✅ |
-| Muestreo mixto anti-olvido (20 %) | ✅ |
-| Fases de currículo + consolidación | ✅ |
-| Métricas P1 (sample efficiency) y P2 (convergencia) | ✅ |
-| Tabla comparativa (`src/compare.py`) | ✅ |
-| Wrapper Gymnasium con metas por etapa | 🟡 requiere ROM |
-| Mapa de RAM (`room_ids`, HP, coords) | ✅ verificado |
-| Save states de las 4 etapas + 2 sub-etapas de la arena | ✅ verificados |
-| Corrección de la arena (A + C: sub-etapas y timeout = −5) | ✅ implementada |
-| Scripts para entrenar en servidor (SSH, tmux, reanudación) | ✅ ver [`docs/servidor.md`](docs/servidor.md) |
-| Las 15 corridas del experimento principal | ⏳ pendientes |
+Se hicieron dos experimentos, cada uno con 3 grupos × 3 semillas pareadas:
 
-Cambios y decisiones previos al entrenamiento: [`docs/registro_preparacion.md`](docs/registro_preparacion.md).
-
-### Experimentos preliminares
-
-| Experimento | Resultado | Documento |
+| | Experimento 1 (`configs/fine_*.yaml`) | Experimento 2 (`configs/prog_*.yaml`) |
 |---|---|---|
-| Solo arena, 250k frames, semilla 0 | 0 % de victorias; la política aprende a esconderse. ~160 fps en CPU | [`docs/experimento_arena_only.md`](docs/experimento_arena_only.md) |
-| Validación A + C en la arena | ver §5 del registro | [`docs/registro_preparacion.md`](docs/registro_preparacion.md) |
+| Frames por corrida | 2M (1,6M currículo + 0,4M consolidación) | 6M (4,8M currículo + 1,2M consolidación) |
+| Tope por etapa | 100k frames | 300k frames |
+| Recompensa de progreso | no | sí (`level_progress: 0.1`) |
+| Nivel completo | 0 % en las 9 corridas | 0 % en las 9 corridas |
+| Mejor etapa (promedio de 3 semillas) | Poppy, último golpe: 51 % (forward) | Mid 2/3: 91 % (reverse) |
+
+- En el experimento 1 se aprendieron los combates, pero no la caminata (0–5 %).
+- La recompensa de progreso del experimento 2 hizo que la caminata se pudiera aprender.
+- Ganar el nivel completo exige encadenar las 16 etapas en un mismo episodio, y ese es el nuevo cuello de botella.
+- Las tablas por etapa y semilla están en las secciones 11 y 12 del registro.
+
+---
+
+## Diseño
+
+- **Agente:** Double DQN con la red de Nature-DQN (3 convoluciones + 512), γ = 0,997, lr = 1e-4, replay de 20k, red objetivo cada 1 000 updates y pérdida Huber ([`src/agents/ddqn.py`](src/agents/ddqn.py)).
+- **Observación:** 4 cuadros de 84×84 en grises. Hay 11 acciones, frame skip de 4 y entre 0 y 30 no-ops al azar en cada reset ([`src/env/`](src/env/)).
+- **Recompensa:** +10 por ganar, −5 por morir, −5 por timeout, −0,5 por daño, +1 por golpe al jefe y +0,1 por posición nueva. En el experimento 2 se suma además 0,1 × (Φ′ − Φ), donde Φ es el avance en el nivel (shaping basado en potencial, Ng et al., 1999; `level_potential` en [`src/env/rewards.py`](src/env/rewards.py)).
+- **Etapas:** spawn ×3, Poppy Bros. Sr. ×3 (un golpe por etapa), mid ×3, árbol ×3 y Whispy Woods ×4. Cada etapa empieza en un save state de `saves/` ([`src/curriculum/stages.py`](src/curriculum/stages.py)).
+- **Scheduler:** se avanza de etapa con 50 % de victorias en los últimos 50 episodios con ε ≤ 0,1, o al agotar el tope de frames de la etapa. El 20 % de los episodios repasa etapas anteriores ([`src/curriculum/scheduler.py`](src/curriculum/scheduler.py)).
+- **Control de la comparación:** dentro de cada experimento, los tres grupos comparten agente, entorno, recompensa, presupuesto y semillas. Los tests lo verifican.
 
 ---
 
 ## Instalación
 
-**Servidor Linux (para las corridas largas):** sigue [`docs/servidor.md`](docs/servidor.md)
-(`bash scripts/setup_server.sh` y luego `bash scripts/smoke_test.sh`).
-
-**Windows (desarrollo local):**
+Requiere Python 3.10 o superior y una ROM legal de *Kirby's Dream Land* en
+`roms/kirby.gb`. La ROM no se versiona.
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1      # Linux: source .venv/bin/activate
 pip install -r requirements.txt
+pytest tests/ -q                  # 112 tests, no requieren la ROM
+python tools/verify_saves.py      # verifica los save states (requiere la ROM)
 ```
 
-Además:
+Para entrenar en un servidor Linux por SSH, sigue [`docs/servidor.md`](docs/servidor.md).
 
-1. ROM legal de *Kirby's Dream Land* en `roms/kirby.gb`.
-2. Los seis save states en `saves/` (ya versionados; ver [`saves/README.md`](saves/README.md)).
-   Generación asistida: `python tools/capture_saves.py` (etapas del nivel) y
-   `python tools/make_arena_substates.py --seed 2` (sub-etapas de la arena).
+## Reproducir los experimentos
 
----
+```bash
+# Una corrida
+python -m src.train --config configs/prog_reverse.yaml --seed 0
 
-## Los tres grupos
+# Experimento completo en un servidor (9 corridas en tmux)
+bash scripts/launch_runs.sh                                                  # experimento 2
+bash scripts/launch_runs.sh --groups "fine_control fine_forward fine_reverse" # experimento 1
+bash scripts/status.sh
 
-| Grupo | Secuencia | Presupuesto |
-|---|---|---|
-| `control` | nivel completo desde `spawn` | 4M frames |
-| `forward` | spawn → mid → door → arena → arena_hp4 → arena_hp2 + consolidación | 3M + 1M |
-| `reverse` | arena_hp2 → arena_hp4 → arena → door → mid → spawn + consolidación | 3M + 1M |
+# Evaluar un checkpoint en el nivel completo (ε = 0)
+python -m src.evaluate --checkpoint results/prog_reverse_s0/checkpoints/last.pt --episodes 50
 
-`arena`, `arena_hp4` y `arena_hp2` son tramos de la pelea contra Whispy Woods
-(empieza con 6, 4 y 2 de vida; la meta de cada uno es llegar al inicio del
-siguiente). Recompensa: +10 meta, −5 muerte, −5 timeout, −0.5 daño.
-
-Las tres configs comparten agente, recompensa y presupuesto; un test verifica que
-`forward.yaml` y `reverse.yaml` solo difieren en el orden.
-
----
-
-## Inicio rápido
-
-```powershell
-# Verificar todo sin ROM ni emulador (91 tests)
-pytest tests/ -v
-
-# Entrenar
-python -m src.train --config configs/control.yaml --seed 0
-python -m src.train --config configs/forward.yaml --seed 0
-python -m src.train --config configs/reverse.yaml --seed 0
-
-# Humo con presupuesto reducido
-python -m src.train --config configs/reverse.yaml --seed 0 --total-frames 200000
-
-# Evaluar un checkpoint (100 episodios, ε = 0)
-python -m src.evaluate --checkpoint results/reverse_s0/checkpoints/last.pt --episodes 100
-
-# Comparar los grupos
+# Tabla comparativa de los grupos
 python -m src.compare --results results --out results/comparison.md
 ```
-
----
-
-## Métricas
-
-- **P1 — Sample efficiency:** primer frame con ≥ 80 % de éxito full-level,
-  confirmado en la evaluación siguiente.
-- **P2 — Convergencia:** primer frame desde el que la curva suavizada (3 evals) se
-  mantiene ≥ 90 % de `S_final`; solo si `S_final ≥ 80 %`.
-- **Secundarias:** éxito final (100 eps), AUC de la curva, retención simétrica.
-
-Las corridas que no alcanzan el criterio se reportan como censuradas (`> 4M`),
-no se excluyen.
 
 ---
 
@@ -117,47 +87,31 @@ no se excluyen.
 
 ```
 proyectoRL/
-├── PROYECTO_RL.md
+├── PROYECTO_RL.md              # propuesta original
 ├── configs/
-│   ├── base.yaml
-│   ├── control.yaml
-│   ├── forward.yaml
-│   ├── reverse.yaml
-│   └── ablations/
-├── saves/                  # 4 save states
-├── roms/                   # ROM (no versionada)
+│   ├── base.yaml               # valores comunes a todo
+│   ├── fine_*.yaml             # experimento 1
+│   ├── prog_*.yaml             # experimento 2
+│   └── archivo/                # configs de pruebas previas y del diseño de 4 etapas
+├── saves/                      # save states de las 16 etapas
+├── roms/                       # ROM (no versionada)
 ├── src/
-│   ├── curriculum/         # stages + scheduler
-│   ├── env/                # wrapper, RAM, recompensa, preprocesado
-│   ├── agents/             # DDQN + replay buffer
-│   ├── train.py
-│   ├── evaluate.py
-│   ├── metrics.py
-│   └── compare.py
+│   ├── env/                    # entorno Gymnasium, RAM, recompensa, preprocesado
+│   ├── agents/                 # DDQN y replay buffer
+│   ├── curriculum/             # etapas y scheduler
+│   ├── train.py                # bucle de entrenamiento
+│   ├── evaluate.py             # evaluación greedy
+│   ├── metrics.py, compare.py  # métricas y tabla comparativa
+│   └── utils.py
+├── tools/                      # generación y verificación de save states, estado de corridas, gráficos
+├── scripts/                    # instalación, lanzamiento y empaquetado en el servidor
 ├── tests/
-└── results/
+└── docs/
+    ├── registro_preparacion.md # decisiones y resultados, en orden
+    ├── servidor.md             # guía para entrenar por SSH
+    ├── experimento_arena_only.md
+    └── archivo/                # material de presentaciones anteriores
 ```
-
----
-
-## Notas de implementación
-
-- Las direcciones de RAM en `src/env/ram.py` y los `room_ids` en `configs/base.yaml`
-  están **verificadas** sobre la ROM USA/Europe y los cuatro save states
-  (`python tools/verify_saves.py`).
-- El entorno **falla rápido** si la meta no es verificable, para que el agente no
-  "gane" por una dirección incorrecta.
-- En episodios full-level (`spawn -> jefe`), la meta `boss` solo se cumple
-  después de haber visto al jefe con vida: `boss_hp = 0` al inicio del nivel no
-  cuenta como victoria.
-- Recompensa esparsa: el currículo sustituye al reward shaping invasivo.
-- Timeout penalizado igual que la muerte (−5) para que esconderse no sea óptimo;
-  sigue guardándose como no terminal en el buffer.
-- Las evaluaciones cortan un episodio tras 750 pasos sin progreso
-  (`train.eval_stall_steps`) para que no cuesten tanto como el entrenamiento.
-- `γ = 0.997` y buffer de 20k: decisiones tomadas para que la recompensa terminal
-  sea visible y el buffer quepa en RAM.
-- Los checkpoints guardan agente **y** estado del scheduler.
 
 ---
 
@@ -165,5 +119,7 @@ proyectoRL/
 
 - Florensa, C. et al. (2017). *Reverse Curriculum Generation for Reinforcement Learning*. CoRL.
 - Narvekar, S. et al. (2020). *Curriculum Learning for Reinforcement Learning Domains*. JMLR.
-- ModusMorris. *Kirbys_Dreamland_RL*.
+- Ng, A., Harada, D. y Russell, S. (1999). *Policy invariance under reward transformations*. ICML.
+- van Hasselt, H. et al. (2016). *Deep Reinforcement Learning with Double Q-learning*. AAAI.
+- ModusMorris. *Kirbys_Dreamland_RL* (línea base).
 - PyBoy: https://github.com/Baekalfen/PyBoy

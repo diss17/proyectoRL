@@ -1,6 +1,6 @@
 # Forward curriculum: spawn -> media -> puerta -> arena, con consolidación final.
 # Cada etapa se entrena hasta 85 % de éxito (ventana 50, solo eps <= 0.1).
-defaults: base.yaml
+defaults: ../base.yaml
 
 curriculum:
   enabled: true

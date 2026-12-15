@@ -51,17 +51,23 @@ def test_base_config_has_expected_sections_and_values() -> None:
     assert cfg["train"]["final_eval_episodes"] == 100
 
 
-def test_control_disables_curriculum() -> None:
-    cfg = load_config(CONFIG_DIR / "control.yaml")
+EXPERIMENTS = ("fine", "prog")  # experimento 1 y experimento 2
+ARCHIVE_DIR = CONFIG_DIR / "archivo"
+
+
+@pytest.mark.parametrize("exp", EXPERIMENTS)
+def test_control_disables_curriculum(exp: str) -> None:
+    cfg = load_config(CONFIG_DIR / f"{exp}_control.yaml")
     assert cfg["curriculum"]["enabled"] is False
 
 
-def test_forward_and_reverse_only_differ_in_order() -> None:
-    forward = load_config(CONFIG_DIR / "forward.yaml")
-    reverse = load_config(CONFIG_DIR / "reverse.yaml")
+@pytest.mark.parametrize("exp", EXPERIMENTS)
+def test_forward_and_reverse_only_differ_in_order(exp: str) -> None:
+    forward = load_config(CONFIG_DIR / f"{exp}_forward.yaml")
+    reverse = load_config(CONFIG_DIR / f"{exp}_reverse.yaml")
 
-    assert forward["curriculum"]["order"] == "forward"
-    assert reverse["curriculum"]["order"] == "reverse"
+    assert forward["curriculum"]["order"] == "forward_fine"
+    assert reverse["curriculum"]["order"] == "reverse_fine"
 
     forward_norm = copy.deepcopy(forward)
     reverse_norm = copy.deepcopy(reverse)
@@ -73,23 +79,42 @@ def test_forward_and_reverse_only_differ_in_order() -> None:
     assert forward_norm == reverse_norm
 
 
-def test_experiment_groups_share_agent_and_reward() -> None:
-    base = load_config(CONFIG_DIR / "base.yaml")
-    for name in ("control.yaml", "forward.yaml", "reverse.yaml"):
-        cfg = load_config(CONFIG_DIR / name)
-        assert cfg["agent"] == base["agent"], f"{name} altera hiperparámetros del agente"
-        assert cfg["env"]["reward"] == base["env"]["reward"], f"{name} altera la recompensa"
+@pytest.mark.parametrize("exp", EXPERIMENTS)
+def test_experiment_groups_share_agent_reward_and_budget(exp: str) -> None:
+    control = load_config(CONFIG_DIR / f"{exp}_control.yaml")
+    for group in ("forward", "reverse"):
+        cfg = load_config(CONFIG_DIR / f"{exp}_{group}.yaml")
+        assert cfg["agent"] == control["agent"], f"{exp}_{group} altera el agente"
+        assert cfg["env"] == control["env"], f"{exp}_{group} altera el entorno o la recompensa"
+        assert cfg["train"]["total_frames"] == control["train"]["total_frames"]
 
 
-def test_curriculum_budget_matches_total_frames() -> None:
-    for name in ("forward.yaml", "reverse.yaml"):
-        cfg = load_config(CONFIG_DIR / name)
+@pytest.mark.parametrize("exp", EXPERIMENTS)
+def test_curriculum_budget_matches_total_frames(exp: str) -> None:
+    for group in ("forward", "reverse"):
+        cfg = load_config(CONFIG_DIR / f"{exp}_{group}.yaml")
         cur = cfg["curriculum"]
         assert cur["frames"] + cur["consolidation_frames"] == cfg["train"]["total_frames"]
 
 
+def test_progress_reward_only_in_experiment_2() -> None:
+    for group in ("control", "forward", "reverse"):
+        fine = load_config(CONFIG_DIR / f"fine_{group}.yaml")
+        prog = load_config(CONFIG_DIR / f"prog_{group}.yaml")
+        assert fine["env"]["reward"]["level_progress"] == 0.0
+        assert prog["env"]["reward"]["level_progress"] == pytest.approx(0.1)
+
+
+def test_archived_configs_still_load() -> None:
+    paths = sorted(ARCHIVE_DIR.rglob("*.yaml"))
+    assert paths, "configs/archivo/ está vacío"
+    for path in paths:
+        cfg = load_config(path)
+        assert "agent" in cfg and "env" in cfg, f"{path.name} no hereda de base.yaml"
+
+
 def test_ablations_load_through_parent_default() -> None:
-    cfg = load_config(CONFIG_DIR / "ablations" / "fixed_steps.yaml")
+    cfg = load_config(ARCHIVE_DIR / "ablations" / "fixed_steps.yaml")
     assert cfg["curriculum"]["fixed_frames_per_stage"] == 375_000
     # 4 etapas x presupuesto fijo debe caber en el currículo (en frames).
     assert 4 * cfg["curriculum"]["fixed_frames_per_stage"] <= cfg["curriculum"]["frames"]

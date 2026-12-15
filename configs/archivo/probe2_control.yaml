@@ -3,7 +3,7 @@
 # Todas: 2M frames, +0.1 por posición nueva, umbral 50 % con tope de 100k frames
 # por etapa, ε decae en 250k, evaluación del nivel completo con ε = 0,05
 # (diagnóstico; la métrica oficial sigue siendo greedy). Ver docs/registro_preparacion.md §10.
-defaults: base.yaml
+defaults: ../base.yaml
 
 env:
   reward:
